@@ -219,6 +219,13 @@
   .av:empty{background:var(--line2)}
   .av.big{width:42px;height:42px;font-size:18px}
   .accsheet{width:min(440px,100%)}
+  .objsel{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+  .objsel button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line2);background:var(--panel);padding:9px 4px 8px;border-radius:9px;font-weight:650;font-size:12px;line-height:1.15;cursor:pointer;color:var(--muted);text-align:center}
+  .objsel button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+  .objsel button:hover{border-color:var(--faint);color:var(--ink)}
+  .objsel button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;color:var(--ink);background:var(--sel)}
+  .objsel .new{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+  #objFields select{width:100%}
   .consel{display:flex;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:3px;margin-bottom:12px}
   .consel button{flex:1;border:0;background:none;padding:7px 8px;border-radius:7px;font-weight:650;font-size:13px;cursor:pointer;color:var(--muted)}
   .consel button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002}
@@ -304,7 +311,7 @@
   <button class="iconbtn2" id="navBtn" aria-expanded="true" aria-controls="settings" title="Masquer les réglages">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="chev" d="M15.5 10l-2 2 2 2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
-  <a class="brand" href="./" title="Retour à l'accueil" style="text-decoration:none;color:inherit"><svg class="logo" width="30" height="30" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#15171C"/><clipPath id="logoClip"><path d="M21 9.5Q21 8 22.6 8.1L41 9.6Q43 9.8 43 11.8V52.2Q43 54.2 41 54.4L22.6 55.9Q21 56 21 54.5Z"/></clipPath><g clip-path="url(#logoClip)"><rect x="18" y="4" width="30" height="56" fill="#FF7A45"/><path d="M18 4H48V26L18 31Z" fill="#5A78FF"/><path d="M18 31L48 26V31.5L18 36.5Z" fill="#15171C"/><path d="M18 36.5L48 31.5V42L18 47Z" fill="#FFC94A"/></g><path d="M43 12.5C47 13.5 48.5 17 48.5 32S47 50.5 43 51.5" fill="none" stroke="#ECEEF2" stroke-width="2.4" stroke-linecap="round"/></svg><span class="word">Atelier Coque</span><span class="model">pour PS5 Slim</span></a>
+  <a class="brand" href="./" title="Retour à l'accueil" style="text-decoration:none;color:inherit"><svg class="logo" width="30" height="30" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#15171C"/><clipPath id="logoClip"><path d="M21 9.5Q21 8 22.6 8.1L41 9.6Q43 9.8 43 11.8V52.2Q43 54.2 41 54.4L22.6 55.9Q21 56 21 54.5Z"/></clipPath><g clip-path="url(#logoClip)"><rect x="18" y="4" width="30" height="56" fill="#FF7A45"/><path d="M18 4H48V26L18 31Z" fill="#5A78FF"/><path d="M18 31L48 26V31.5L18 36.5Z" fill="#15171C"/><path d="M18 36.5L48 31.5V42L18 47Z" fill="#FFC94A"/></g><path d="M43 12.5C47 13.5 48.5 17 48.5 32S47 50.5 43 51.5" fill="none" stroke="#ECEEF2" stroke-width="2.4" stroke-linecap="round"/></svg><span class="word">Atelier Coque</span><span class="model" id="brandModel">pour PS5 Slim</span></a>
   <nav class="tabs" aria-label="Vues">
     <button data-t="v2d" class="on">Placement</button>
     <button data-t="v3d">Aperçu 3D</button>
@@ -333,8 +340,8 @@
 
 <aside id="settings">
   <section class="step">
-    <span class="n">1</span><h2>Choisis la coque</h2>
-    <div class="consel" id="consoleSel" role="group" aria-label="Console"><button data-c="slim" class="on">PS5 Slim</button><button data-c="std">PS5 standard</button></div>
+    <span class="n">1</span><h2>Choisis l'objet</h2>
+    <div class="objsel" id="consoleSel" role="group" aria-label="Objet"><button data-c="slim" class="on"><svg viewBox="0 0 24 24"><path d="M8 3.5h7.5l1 1V19.5l-1 1H8z"/><path d="M16.5 6c1.6.6 2 2.4 2 6s-.4 5.4-2 6"/></svg><span>PS5 Slim</span></button><button data-c="std"><svg viewBox="0 0 24 24"><path d="M7.5 3h9v18h-9z"/><path d="M10 3v18M14 3v18"/></svg><span>PS5 standard</span></button><button data-c="sousverre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="6"/></svg><span>Sous-verre</span><span class="new">nouveau</span></button><button data-c="porte-cle"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="13" rx="3.5"/><circle cx="12" cy="11.5" r="1.3"/><path d="M12 8V5.5a2.2 2.2 0 1 1 0-.1"/></svg><span>Porte-clés</span><span class="new">nouveau</span></button><button data-c="plaque"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M12 7v3.2h1.6v3.6H12V17"/></svg><span>Plaque, enseigne</span><span class="new">nouveau</span></button><button data-c="dock"><svg viewBox="0 0 24 24"><path d="M4 9h16v10.5H4z"/><path d="M7 9V6.5h10V9"/></svg><span>Dock Switch 2</span><span class="new">nouveau</span></button><button data-c="autre"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Autre</span></button></div>
     <div class="parts" id="parts">
       <div class="grp" data-console="slim">Un côté entier, une seule image pour le haut et le bas</div>
       <button data-console="slim" data-v="side:logo" class="on"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M2 2H24V15L2 19Z"/><path class="pk-on" d="M2 21L24 17V38H2Z"/></svg><span><b>Côté logo PS</b><small>218 × 357 mm</small></span></button>
@@ -354,9 +361,23 @@
       <div class="grp hidden" data-console="std">Autre côté, une moitié</div>
       <button data-console="std" class="hidden" data-v="std-autre-haut"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M3 2H23V19H3Z"/><path class="pk-off" d="M3 21H23V38H3Z"/></svg><span><b>Haut</b><small>260 × 183 mm</small></span></button>
       <button data-console="std" class="hidden" data-v="std-autre-bas"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-off" d="M3 2H23V19H3Z"/><path class="pk-on" d="M3 21H23V38H3Z"/></svg><span><b>Bas</b><small>260 × 205 mm</small></span></button>
-      <div class="grp">Autre</div>
-      <button data-v="demo"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="2" y="8" width="22" height="24" rx="4"/></svg><span><b>Plaque test</b><small>Sur mesure</small></span></button>
-      <button data-v="stl"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-off" d="M4 6h12l6 6v22H4z"/><path class="pk-on" d="M8 22l5-5 5 5h-3v6h-4v-6z"/></svg><span><b>Mon STL</b><small>Importer</small></span></button>
+      <div class="grp hidden" data-console="sousverre">Forme du sous-verre</div>
+      <button data-console="sousverre" class="hidden" data-v="obj:sv-rond"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><circle class="pk-on" cx="13" cy="20" r="11"/></svg><span><b>Rond</b><small>⌀ 100 mm</small></span></button>
+      <button data-console="sousverre" class="hidden" data-v="obj:sv-carre"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="2" y="9" width="22" height="22" rx="4"/></svg><span><b>Carré</b><small>100 × 100 mm</small></span></button>
+      <button data-console="sousverre" class="hidden" data-v="obj:sv-hexa"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M13 8.5l10 5.75v11.5L13 31.5 3 25.75v-11.5z"/></svg><span><b>Hexagone</b><small>105 mm</small></span></button>
+      <div class="grp hidden" data-console="porte-cle">Forme du porte-clés</div>
+      <button data-console="porte-cle" class="hidden" data-v="obj:pc-rond"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" fill-rule="evenodd" d="M13 9a11 11 0 1 1 0 22 11 11 0 1 1 0-22zm0 3a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 1 0 0-3.2z"/></svg><span><b>Rond</b><small>⌀ 50 mm</small></span></button>
+      <button data-console="porte-cle" class="hidden" data-v="obj:pc-etiquette"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" fill-rule="evenodd" d="M4 13h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V15a2 2 0 0 1 2-2zm2 5.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 1 0 0-3.2z"/></svg><span><b>Étiquette</b><small>70 × 30 mm</small></span></button>
+      <button data-console="porte-cle" class="hidden" data-v="obj:pc-hexa"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" fill-rule="evenodd" d="M13 8.5l10 5.75v11.5L13 31.5 3 25.75v-11.5zm0 3.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 1 0 0-3.2z"/></svg><span><b>Hexagone</b><small>50 mm</small></span></button>
+      <button data-console="porte-cle" class="hidden" data-v="obj:pc-ecusson"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" fill-rule="evenodd" d="M3 9h20v12c0 6-5 9-10 11C8 30 3 27 3 21zm10 3a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 1 0 0-3.2z"/></svg><span><b>Écusson</b><small>44 × 52 mm</small></span></button>
+      <div class="grp hidden" data-console="plaque">Forme de la plaque</div>
+      <button data-console="plaque" class="hidden" data-v="obj:pl-rect"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="13" width="11.5" height="14" rx="2"/><rect class="pk-on" x="13.5" y="13" width="11.5" height="14" rx="2"/></svg><span><b>Rectangle</b><small>Découpée si trop grande</small></span></button>
+      <button data-console="plaque" class="hidden" data-v="obj:pl-ovale"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><ellipse class="pk-on" cx="13" cy="20" rx="12" ry="8"/></svg><span><b>Ovale</b><small>Une pièce, 250 mm max.</small></span></button>
+      <div class="grp hidden" data-console="dock">Façade à coller sur le dock</div>
+      <button data-console="dock" class="hidden" data-v="obj:dock2"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="11" width="24" height="15" rx="2.5"/></svg><span><b>Façade avant</b><small>199 × 108 mm</small></span></button>
+      <div class="grp hidden" data-console="autre">Autre</div>
+      <button data-console="autre" class="hidden" data-v="demo"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="2" y="8" width="22" height="24" rx="4"/></svg><span><b>Plaque test</b><small>Sur mesure</small></span></button>
+      <button data-console="autre" class="hidden" data-v="stl"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-off" d="M4 6h12l6 6v22H4z"/><path class="pk-on" d="M8 22l5-5 5 5h-3v6h-4v-6z"/></svg><span><b>Mon STL</b><small>Importer</small></span></button>
     </div>
     <div id="demoBox" class="hidden">
       <div class="grid2" style="margin-top:12px">
@@ -374,6 +395,10 @@
       <div class="field" style="margin-top:10px"><span>Face à décorer</span>
         <select id="face"><option value="+Z">Dessus (+Z)</option><option value="-Z">Dessous (−Z)</option><option value="+X">+X</option><option value="-X">−X</option><option value="+Y">+Y</option><option value="-Y">−Y</option></select></div>
     </div>
+    <div id="objBox" class="hidden">
+      <div class="grid2" id="objFields" style="margin-top:12px"></div>
+      <div class="note" id="objNote"></div>
+    </div>
     <div class="row" id="spinRow"><label>Orientation</label><button class="btn" id="spin">Tourner de 90°</button></div>
     <div class="msg" id="baseInfo"></div>
   </section>
@@ -390,7 +415,7 @@
     <div class="row"><label for="k">Couleurs de l'image</label><span class="val" id="kVal">4</span></div>
     <input type="range" id="k" min="1" max="7" value="4">
     <div class="row"><label for="smooth">Lisser les petits détails</label><input type="checkbox" id="smooth" checked></div>
-    <div class="basecolor"><button class="swatch" id="baseSw" style="background:#f1f1f3" aria-label="Couleur de la coque"></button><span><b>Coque, filament 1</b><span class="fname" id="baseName"></span></span></div>
+    <div class="basecolor"><button class="swatch" id="baseSw" style="background:#f1f1f3" aria-label="Couleur de la coque"></button><span><b id="baseLbl">Coque, filament 1</b><span class="fname" id="baseName"></span></span></div>
     <div class="slots" id="slots"></div>
     <div class="snaprow">
       <select id="snapType" aria-label="Gamme de filaments"></select>
@@ -448,7 +473,7 @@
 
   <section class="step aside-note">
     <h2>Conseils d'impression</h2>
-    <p class="hint" style="margin-top:0">Imprime chaque coque à plat, face décorée vers le haut, une par plateau, avec les supports dans la couleur de la coque. Dans Bambu Studio 2.9+, une fenêtre propose d'associer chaque couleur à un filament. Pour des clips solides, préfère le PETG ou l'ASA au PLA.</p>
+    <p class="hint" style="margin-top:0" id="tips">Imprime chaque coque à plat, face décorée vers le haut, une par plateau, avec les supports dans la couleur de la coque. Dans Bambu Studio 2.9+, une fenêtre propose d'associer chaque couleur à un filament. Pour des clips solides, préfère le PETG ou l'ASA au PLA.</p>
   </section>
 </aside>
 
@@ -873,16 +898,17 @@ function build3MFFiles(mesh, ext, colors, opts) {
   };
 }
 
-function readmeText(colors, counts, sizeMM, mode) {
-  let s = "ATELIER COQUE — PS5 SLIM\r\n========================\r\n\r\n";
+function readmeText(colors, counts, sizeMM, mode, title) {
+  const head = "ATELIER COQUE — " + (title || "PS5 Slim").toUpperCase();
+  let s = head + "\r\n" + "=".repeat(head.length) + "\r\n\r\n";
   s += "Dimensions : " + sizeMM.map(v => v.toFixed(1)).join(" x ") + " mm\r\n\r\nFilaments à charger (dans cet ordre) :\r\n";
-  for (let i = 1; i < colors.length; i++) s += "  Filament " + i + " : " + colors[i].toUpperCase() + (i === 1 ? "  (couleur de la coque)" : "") + "  —  " + (counts[i] || 0) + " triangles\r\n";
+  for (let i = 1; i < colors.length; i++) s += "  Filament " + i + " : " + colors[i].toUpperCase() + (i === 1 ? (title ? "  (couleur de fond)" : "  (couleur de la coque)") : "") + "  —  " + (counts[i] || 0) + " triangles\r\n";
   if (mode === "prusa") s += "\r\nFormat : peinture multi-filament (OrcaSlicer, PrusaSlicer, Bambu Studio avant 2.9).\r\n" +
     "La peinture est déjà appliquée ; le slicer ajoute les filaments manquants avec des couleurs au hasard :\r\n" +
     "règle-les selon la liste ci-dessus.\r\n";
   else s += "\r\nFormat : Bambu Studio 2.9 ou plus récent.\r\n" +
     "À l'ouverture, Bambu Studio affiche une fenêtre d'import des couleurs avec tes teintes :\r\n" +
-    "associe chaque couleur à un filament (ou crée-le), puis valide. La coque est peinte automatiquement.\r\n";
+    "associe chaque couleur à un filament (ou crée-le), puis valide. La pièce est peinte automatiquement.\r\n";
   return s;
 }
 
@@ -911,7 +937,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 // État
 // =====================================================================================
 const S = {
-  src: "side:logo", rawSTL: null, stlName: "", face: "+Z", spin: 0,
+  src: "side:logo", rawSTL: null, objParams: {}, stlName: "", face: "+Z", spin: 0,
   pieces: [],                       // coques de l'espace de travail : {id, name, base, k, t:[x,y], spin}
   frame: [200, 200],                // taille du cadre de travail (mm)
   img: null, centers: [], labels: null, labVer: 0, slots: [],
@@ -925,11 +951,14 @@ const S = {
 };
 const PART_NAMES = { "petite-logo": "Haut, côté logo PS", "grande": "Bas, côté logo PS", "petite": "Haut, autre côté", "grande-fente": "Bas, autre côté",
   "std-lecteur-haut": "Haut, côté lecteur", "std-lecteur-bas": "Bas, côté lecteur", "std-autre-haut": "Haut, autre côté", "std-autre-bas": "Bas, autre côté" };
-const FILE_NAMES = { "petite-logo": "haut-cote-logo", "grande": "bas-cote-logo", "petite": "haut-autre-cote", "grande-fente": "bas-autre-cote" };
+const FILE_NAMES = { "petite-logo": "haut-cote-logo", "grande": "bas-cote-logo", "petite": "haut-autre-cote", "grande-fente": "bas-autre-cote",
+  "std-lecteur-haut": "haut-cote-lecteur", "std-lecteur-bas": "bas-cote-lecteur", "std-autre-haut": "haut-autre-cote", "std-autre-bas": "bas-autre-cote" };
 const SIDE_NAMES = { logo: "Côté logo PS", autre: "Autre côté", "std-lecteur": "Côté lecteur", "std-autre": "Autre côté" };
 // les deux consoles : PS5 Slim (coques d'origine) et PS5 standard édition lecteur (coques de MakerWorld, CC BY 4.0)
 const CONSOLES = { slim: { name: "PS5 Slim", sides: ["logo", "autre"] }, std: { name: "PS5 standard", sides: ["std-lecteur", "std-autre"] } };
 function consoleOf(src) {
+  if (src.startsWith("obj:")) return OBJECTS[src.slice(4)] ? OBJECTS[src.slice(4)].cat : "sousverre";
+  if (src === "demo" || src === "stl") return "autre";
   for (const [k, C] of Object.entries(CONSOLES)) for (const s of C.sides) if (src === "side:" + s || SIDE_LAYOUT[s].parts.some(p => p.id === src)) return k;
   return S.console || "slim";
 }
@@ -1046,6 +1075,256 @@ const bambuName = h => { const k = (h || "").toLowerCase(), p = typeof amsPalett
 // =====================================================================================
 // Géométrie : coques et cadre de travail
 // =====================================================================================
+// =====================================================================================
+// Objets paramétriques : sous-verres, porte-clés, plaques, façade de dock
+// =====================================================================================
+const TIPS_CONSOLE = "Imprime chaque coque à plat, face décorée vers le haut, une par plateau, avec les supports dans la couleur de la coque. Dans Bambu Studio 2.9+, une fenêtre propose d'associer chaque couleur à un filament. Pour des clips solides, préfère le PETG ou l'ASA au PLA.";
+
+// ---- outils de polygones (sens trigonométrique = anti-horaire) ----
+const polyArea = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+const ccw = pts => polyArea(pts) < 0 ? pts.slice().reverse() : pts;
+const cw = pts => polyArea(pts) > 0 ? pts.slice().reverse() : pts;
+function circlePts(cx, cy, r, n) {
+  n = n || Math.max(24, Math.min(160, Math.round(r * 2.2)));
+  const out = [];
+  for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  return out;
+}
+function ellipsePts(rx, ry) {
+  const n = Math.max(48, Math.min(200, Math.round((rx + ry) * 1.2))), out = [];
+  for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n; out.push([rx * Math.cos(a), ry * Math.sin(a)]); }
+  return out;
+}
+// arrondit chaque sommet d'un polygone convexe ou non (rayon limité par la longueur des côtés)
+function filletPoly(pts, r) {
+  pts = ccw(pts);
+  if (!(r > 0.05)) return pts;
+  const n = pts.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[(i + n - 1) % n], c = pts[i], q = pts[(i + 1) % n];
+    const ax = p[0] - c[0], ay = p[1] - c[1], bx = q[0] - c[0], by = q[1] - c[1];
+    const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+    const ux = ax / la, uy = ay / la, vx = bx / lb, vy = by / lb;
+    const ang = Math.acos(Math.max(-1, Math.min(1, ux * vx + uy * vy)));
+    if (ang > Math.PI - 1e-3) { out.push(c); continue; }
+    let d = r / Math.tan(ang / 2);
+    const dmax = Math.min(la, lb) * 0.499;
+    let rr = r;
+    if (d > dmax) { d = dmax; rr = d * Math.tan(ang / 2); }
+    const t1 = [c[0] + ux * d, c[1] + uy * d], t2 = [c[0] + vx * d, c[1] + vy * d];
+    const bisx = ux + vx, bisy = uy + vy, bl = Math.hypot(bisx, bisy), h = rr / Math.sin(ang / 2);
+    const ox = c[0] + bisx / bl * h, oy = c[1] + bisy / bl * h;
+    let a1 = Math.atan2(t1[1] - oy, t1[0] - ox), a2 = Math.atan2(t2[1] - oy, t2[0] - ox);
+    const cross = ux * vy - uy * vx;            // sommet convexe (cross < 0 en parcours anti-horaire) : l'arc tourne à gauche
+    if (cross < 0) { while (a2 < a1) a2 += 2 * Math.PI; } else { while (a2 > a1) a2 -= 2 * Math.PI; }
+    const steps = Math.max(3, Math.ceil(Math.abs(a2 - a1) * rr / 1.2));
+    for (let s = 0; s <= steps; s++) { const a = a1 + (a2 - a1) * s / steps; out.push([ox + rr * Math.cos(a), oy + rr * Math.sin(a)]); }
+  }
+  return out;
+}
+// décale vers l'intérieur un polygone convexe (sommets vifs) de d mm
+function insetConvex(pts, d) {
+  pts = ccw(pts);
+  const n = pts.length, lines = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+    const nx = -dy / l, ny = dx / l;            // normale intérieure (à gauche)
+    lines.push([a[0] + nx * d, a[1] + ny * d, dx, dy]);
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const L1 = lines[(i + n - 1) % n], L2 = lines[i];
+    const den = L1[2] * L2[3] - L1[3] * L2[2];
+    const t = ((L2[0] - L1[0]) * L2[3] - (L2[1] - L1[1]) * L2[2]) / den;
+    out.push([L1[0] + L1[2] * t, L1[1] + L1[3] * t]);
+  }
+  return out;
+}
+const rectPts = (w, h) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+// hexagone posé sur un côté (côtés plats en haut et en bas), « taille » = distance entre deux côtés opposés
+function hexPts(across) { const R = across / Math.sqrt(3), out = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; out.push([R * Math.cos(a), R * Math.sin(a)]); } return out; }
+function shieldPts(w, h) {
+  return [[-w / 2, h / 2], [-w / 2, h / 2 - h * 0.5], [-w * 0.28, -h / 2 + h * 0.16], [0, -h / 2], [w * 0.28, -h / 2 + h * 0.16], [w / 2, h / 2 - h * 0.5], [w / 2, h / 2]];
+}
+// forme convexe arrondie + sa version rétrécie (pour le rebord)
+function roundedShape(sharp, r) { return inset => filletPoly(inset > 0 ? insetConvex(sharp, inset) : sharp, Math.max(0.3, r - inset)); }
+
+// ---- solide extrudé : contour, trous, rebord en relief optionnel ----
+// part = { outer: [[x,y]...], holes: [[[x,y]...]], T: épaisseur, rim: { inner: [[x,y]...], h } }
+function triangulate(outer, holes) {
+  const c = outer.map(p => new THREE.Vector2(p[0], p[1])), hs = holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
+  const faces = THREE.ShapeUtils.triangulateShape(c, hs);           // modifie c et hs (sens, doublons) : on les relit après
+  const all = c.concat(...hs);
+  return faces.map(f => f.map(i => [all[i].x, all[i].y]));
+}
+function makeSolid(part) {
+  const out = [];
+  const pushTri = (a, b, c) => out.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  // face horizontale : up = true -> normale vers le haut
+  const cap = (outer, holes, z, up) => {
+    for (const t of triangulate(outer, holes)) {
+      const area = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]);
+      if (Math.abs(area) < 1e-12) continue;
+      const A = [t[0][0], t[0][1], z], B = [t[1][0], t[1][1], z], C = [t[2][0], t[2][1], z];
+      if ((area > 0) === up) pushTri(A, B, C); else pushTri(A, C, B);
+    }
+  };
+  // paroi verticale : la normale part à droite du sens de parcours
+  const wall = (loop, z0, z1) => {
+    for (let i = 0; i < loop.length; i++) {
+      const a = loop[i], b = loop[(i + 1) % loop.length];
+      pushTri([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1]);
+      pushTri([a[0], a[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]);
+    }
+  };
+  const outer = ccw(part.outer), holes = (part.holes || []).map(cw), T = part.T;
+  cap(outer, holes, 0, false);
+  if (part.rim && part.rim.h > 0) {
+    const inner = ccw(part.rim.inner), top = T + part.rim.h;
+    wall(outer, 0, top);
+    cap(outer, [cw(inner)], top, true);
+    wall(cw(inner), T, top);
+    cap(inner, holes, T, true);
+  } else {
+    wall(outer, 0, T);
+    cap(outer, holes, T, true);
+  }
+  for (const h of holes) wall(h, 0, T);
+  return weld(Float64Array.from(out));
+}
+
+// ---- plaque découpée en morceaux à queues d'aronde ----
+function plaqueTiles(L, H, R, maxTile) {
+  const d = H < 40 ? 6 : 8, a = H < 40 ? 6 : 10, b = H < 40 ? 10 : 16, g = 0.2;
+  const n = Math.max(1, Math.ceil(L / Math.max(60, maxTile - d - 2)));
+  const m = Math.max(1, Math.floor(H / 70)), ys = Array.from({ length: m }, (_, j) => -H / 2 + H * (j + 0.5) / m);
+  R = Math.max(0, Math.min(R, H / 2 - 1, L / n / 2 - d - 1));
+  const arc = (cx, cy, a0, a1, pts) => {
+    if (R < 0.3) { pts.push([cx + R * Math.cos(a0) * 0, cy]); return; }
+    const st = Math.max(4, Math.ceil(Math.abs(a1 - a0) * R / 1.2));
+    for (let s = 0; s <= st; s++) { const t = a0 + (a1 - a0) * s / st; pts.push([cx + R * Math.cos(t), cy + R * Math.sin(t)]); }
+  };
+  const tiles = [];
+  for (let i = 0; i < n; i++) {
+    const x0 = -L / 2 + L * i / n, x1 = -L / 2 + L * (i + 1) / n, y0 = -H / 2, y1 = H / 2, P = [];
+    if (i === 0 && R >= 0.3) arc(x0 + R, y0 + R, Math.PI, 1.5 * Math.PI, P); else P.push([x0, y0]);
+    if (i === n - 1 && R >= 0.3) arc(x1 - R, y0 + R, 1.5 * Math.PI, 2 * Math.PI, P); else P.push([x1, y0]);
+    if (i < n - 1) for (const y of ys) P.push([x1, y - a / 2], [x1 + d, y - b / 2], [x1 + d, y + b / 2], [x1, y + a / 2]);
+    if (i === n - 1 && R >= 0.3) arc(x1 - R, y1 - R, 0, 0.5 * Math.PI, P); else P.push([x1, y1]);
+    if (i === 0 && R >= 0.3) arc(x0 + R, y1 - R, 0.5 * Math.PI, Math.PI, P); else P.push([x0, y1]);
+    if (i > 0) for (const y of ys.slice().reverse()) P.push([x0, y + a / 2 + g], [x0 + d + g, y + b / 2 + g], [x0 + d + g, y - b / 2 - g], [x0, y - a / 2 - g]);
+    tiles.push({ outer: P, x0, x1, tab: i < n - 1 ? d : 0, notch: i > 0 ? d + g : 0 });
+  }
+  return tiles;
+}
+
+const OBJ_CATS = {
+  sousverre: { name: "Sous-verre", first: "obj:sv-rond",
+    tips: "Imprime à plat, décor vers le haut, en PLA ou PETG. Le PETG supporte mieux les tasses chaudes. Colle 4 patins en feutre ou en silicone dessous pour ne pas rayer la table." },
+  "porte-cle": { name: "Porte-clés", first: "obj:pc-rond",
+    tips: "Imprime à plat, décor vers le haut. Le PETG résiste mieux aux chocs et à l'usure dans une poche. Passe un anneau brisé de 25 mm dans le trou." },
+  plaque: { name: "Plaque, enseigne", first: "obj:pl-rect",
+    tips: "Imprime chaque morceau à plat, décor vers le haut, un par plateau si besoin. Emboîte les queues d'aronde, puis colle-les à la colle cyanoacrylate. Fixe la plaque avec des vis de 4 mm ou de l'adhésif double face." },
+  dock: { name: "Dock Switch 2", first: "obj:dock2",
+    tips: "Mesure la face avant de ton dock avant d'imprimer et ajuste les cotes. Imprime à plat, décor vers le haut, en 1,6 mm, puis colle la façade avec de l'adhésif double face fin (type 3M VHB 0,4 mm). Ne bouche pas les aérations du dock." },
+  autre: { name: "Autre objet", first: "demo",
+    tips: "Imprime la pièce à plat, face décorée vers le haut. Dans Bambu Studio 2.9+, une fenêtre propose d'associer chaque couleur à un filament." },
+};
+const PRM = (id, label, def, min, max, step) => ({ id, label, def, min, max, step: step || 1 });
+const SEL = (id, label, def, options) => ({ id, label, def, options });
+const rimOf = (shape, p) => p.rh > 0 ? { inner: shape(p.rw), h: p.rh } : null;
+const holeFor = (p, cx, cy) => p.hd > 0 ? [circlePts(cx, cy, p.hd / 2, 40)] : [];
+const svParams = size => [PRM("s", "Taille (mm)", size, 60, 200), PRM("t", "Épaisseur (mm)", 4, 2, 8, 0.2), PRM("rh", "Hauteur du rebord (mm)", 1, 0, 4, 0.2), PRM("rw", "Largeur du rebord (mm)", 3, 1.5, 10, 0.5)];
+const pcParams = (size, extra) => [PRM("s", "Taille (mm)", size, 30, 100), PRM("t", "Épaisseur (mm)", 3.2, 2, 6, 0.2), PRM("hd", "Trou de l'anneau (mm)", 5, 0, 8, 0.5), PRM("rh", "Rebord en relief (mm)", 0, 0, 2, 0.2), PRM("rw", "Largeur du rebord (mm)", 2, 1, 5, 0.5)].concat(extra || []);
+// marge entre le trou et le bord (on évite le rebord)
+const holeGap = p => 2.5 + (p.rh > 0 ? p.rw : 0) + p.hd / 2;
+
+const OBJECTS = {
+  "sv-rond": { cat: "sousverre", name: "Sous-verre rond", file: "sous-verre-rond", params: svParams(100),
+    build: p => { const sh = i => circlePts(0, 0, p.s / 2 - i); return [{ outer: sh(0), holes: [], T: p.t, rim: rimOf(sh, p) }]; } },
+  "sv-carre": { cat: "sousverre", name: "Sous-verre carré", file: "sous-verre-carre", params: svParams(100).concat([PRM("r", "Rayon des angles (mm)", 12, 0, 40)]),
+    build: p => { const sh = roundedShape(rectPts(p.s, p.s), p.r); return [{ outer: sh(0), holes: [], T: p.t, rim: rimOf(sh, p) }]; } },
+  "sv-hexa": { cat: "sousverre", name: "Sous-verre hexagonal", file: "sous-verre-hexagone", params: svParams(105).concat([PRM("r", "Rayon des angles (mm)", 6, 0, 20)]),
+    build: p => { const sh = roundedShape(hexPts(p.s), p.r); return [{ outer: sh(0), holes: [], T: p.t, rim: rimOf(sh, p) }]; } },
+
+  "pc-rond": { cat: "porte-cle", name: "Porte-clés rond", file: "porte-cles-rond", params: pcParams(50),
+    build: p => { const sh = i => circlePts(0, 0, p.s / 2 - i); return [{ outer: sh(0), holes: holeFor(p, 0, p.s / 2 - holeGap(p)), T: p.t, rim: rimOf(sh, p) }]; } },
+  "pc-etiquette": { cat: "porte-cle", name: "Porte-clés étiquette", file: "porte-cles-etiquette",
+    params: pcParams(70, [PRM("h", "Hauteur (mm)", 30, 15, 60), PRM("r", "Rayon des angles (mm)", 6, 0, 15)]),
+    build: p => { const sh = roundedShape(rectPts(p.s, p.h), p.r); return [{ outer: sh(0), holes: holeFor(p, -p.s / 2 + holeGap(p) + 0.5, 0), T: p.t, rim: rimOf(sh, p) }]; } },
+  "pc-hexa": { cat: "porte-cle", name: "Porte-clés hexagonal", file: "porte-cles-hexagone", params: pcParams(50, [PRM("r", "Rayon des angles (mm)", 4, 0, 12)]),
+    build: p => { const sh = roundedShape(hexPts(p.s), p.r); return [{ outer: sh(0), holes: holeFor(p, 0, p.s / 2 - holeGap(p)), T: p.t, rim: rimOf(sh, p) }]; } },
+  "pc-ecusson": { cat: "porte-cle", name: "Porte-clés écusson", file: "porte-cles-ecusson", params: pcParams(44, [PRM("h", "Hauteur (mm)", 52, 30, 120), PRM("r", "Rayon des angles (mm)", 4, 0, 12)]),
+    build: p => { const sh = roundedShape(shieldPts(p.s, p.h), p.r); return [{ outer: sh(0), holes: holeFor(p, 0, p.h / 2 - holeGap(p)), T: p.t, rim: rimOf(sh, p) }]; } },
+
+  "pl-rect": { cat: "plaque", name: "Plaque", file: "plaque",
+    params: [PRM("l", "Longueur (mm)", 400, 60, 1200), PRM("h", "Hauteur (mm)", 150, 30, 240), PRM("t", "Épaisseur (mm)", 3, 2, 6, 0.2), PRM("r", "Rayon des angles (mm)", 10, 0, 40),
+      SEL("plate", "Plateau de l'imprimante", 250, [[180, "180 mm (A1 mini)"], [250, "250 mm (Bambu, Prusa)"], [300, "300 mm"], [350, "350 mm"]]),
+      SEL("vis", "Trous de fixation", 2, [[0, "Aucun"], [2, "2 trous, ⌀ 4,5 mm"]])],
+    build: p => {
+      const tiles = plaqueTiles(p.l, p.h, p.r, p.plate), screws = p.vis ? [-p.l / 2 + 15, p.l / 2 - 15] : [];
+      return tiles.map(t => ({ outer: t.outer, T: p.t,
+        holes: screws.filter(x => x > t.x0 + t.notch + 6 && x < t.x1 - 6).map(x => circlePts(x, 0, 2.25, 36)) }));
+    },
+    note: p => { const n = plaqueTiles(p.l, p.h, p.r, p.plate).length; return n > 1 ? "Trop grande pour ton plateau : elle sera découpée en " + n + " morceaux qui s'emboîtent par queues d'aronde (jeu de 0,2 mm)." : "Tient en une seule pièce sur ton plateau."; },
+    readme: "Assemblage : chaque morceau a des queues d'aronde à droite et des encoches à gauche. Emboîte-les dans l'ordre (morceau 1, 2, 3…) puis colle." },
+  "pl-ovale": { cat: "plaque", name: "Plaque ovale", file: "plaque-ovale",
+    params: [PRM("l", "Largeur (mm)", 220, 50, 250), PRM("h", "Hauteur (mm)", 140, 30, 250), PRM("t", "Épaisseur (mm)", 3, 2, 6, 0.2), PRM("rh", "Cadre en relief (mm)", 1, 0, 4, 0.2), PRM("rw", "Largeur du cadre (mm)", 5, 2, 15, 0.5),
+      SEL("vis", "Trous de fixation", 0, [[0, "Aucun"], [2, "2 trous, ⌀ 4,5 mm"]])],
+    build: p => {
+      const sh = i => ellipsePts(p.l / 2 - i, p.h / 2 - i), m = 10 + (p.rh > 0 ? p.rw : 0);
+      return [{ outer: sh(0), T: p.t, rim: rimOf(sh, p), holes: p.vis ? [circlePts(-p.l / 2 + m, 0, 2.25, 36), circlePts(p.l / 2 - m, 0, 2.25, 36)] : [] }];
+    } },
+
+  "dock2": { cat: "dock", name: "Façade de dock Switch 2", file: "facade-dock-switch2",
+    params: [PRM("l", "Largeur (mm)", 199, 150, 230), PRM("h", "Hauteur (mm)", 108, 60, 130), PRM("t", "Épaisseur (mm)", 1.6, 1, 4, 0.2), PRM("r", "Rayon des angles (mm)", 8, 0, 30)],
+    build: p => [{ outer: filletPoly(rectPts(p.l, p.h), p.r), holes: [], T: p.t }],
+    note: () => "Cotes de départ d'après le dock officiel (201 × 115 × 51,2 mm, pieds compris), un peu en retrait des bords arrondis. Vérifie-les avec un réglet sur ton dock.",
+    readme: "Pose : dégraisse la face avant du dock à l'alcool isopropylique, colle de l'adhésif double face fin au dos de la façade, puis plaque-la en partant du centre." },
+};
+for (const [id, O] of Object.entries(OBJECTS)) O.id = id;
+
+function objParams(O) {
+  const cur = S.objParams[O.id] || {}, p = {};
+  for (const f of O.params) {
+    let v = cur[f.id] !== undefined ? +cur[f.id] : f.def;
+    if (!isFinite(v)) v = f.def;
+    if (f.min !== undefined) v = Math.max(f.min, Math.min(f.max, v));
+    p[f.id] = v;
+  }
+  return p;
+}
+function renderObjBox(O) {
+  const box = $("objFields"), p = objParams(O);
+  box.innerHTML = "";
+  for (const f of O.params) {
+    const wrap = document.createElement("label"); wrap.className = "field";
+    const sp = document.createElement("span"); sp.textContent = f.label; wrap.appendChild(sp);
+    let inp;
+    if (f.options) {
+      inp = document.createElement("select");
+      for (const [v, t] of f.options) { const o = document.createElement("option"); o.value = v; o.textContent = t; inp.appendChild(o); }
+      if (![...inp.options].some(o => +o.value === p[f.id])) { const o = document.createElement("option"); o.value = p[f.id]; o.textContent = p[f.id] + " mm"; inp.appendChild(o); }
+    } else {
+      inp = document.createElement("input"); inp.type = "number"; inp.min = f.min; inp.max = f.max; inp.step = f.step;
+    }
+    inp.value = p[f.id];
+    inp.addEventListener("change", () => {
+      const all = S.objParams[O.id] || (S.objParams[O.id] = {});
+      let v = +inp.value; if (!isFinite(v)) v = f.def;
+      if (f.min !== undefined) v = Math.max(f.min, Math.min(f.max, v));
+      all[f.id] = v; inp.value = v;
+      updateObjNote(O); rebuildWorkspace();
+    });
+    wrap.appendChild(inp); box.appendChild(wrap);
+  }
+  updateObjNote(O);
+}
+function updateObjNote(O) {
+  const n = $("objNote"), t = O.note ? O.note(objParams(O)) : "";
+  n.textContent = t; n.classList.toggle("hidden", !t);
+}
+
 const partCache = {};
 async function loadPart(id) {
   if (partCache[id]) return partCache[id];
@@ -1078,6 +1357,24 @@ async function rebuildWorkspace() {
     } else if (PART_NAMES[S.src]) {
       const base = orientMesh(await loadPart(S.src), "+Z", S.spin);
       pieces = [{ id: S.src, name: PART_NAMES[S.src], base, k: 0, t: [0, 0], spin: S.spin }]; frame = base.size.slice(0, 2);
+    } else if (S.src.startsWith("obj:")) {
+      const O = OBJECTS[S.src.slice(4)];
+      if (!O) throw new Error("Objet inconnu.");
+      const prm = objParams(O), built = O.build(prm), key = JSON.stringify(prm), k = S.spin % 4;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      built.forEach((part, i) => {
+        const raw = makeSolid(part), base = orientMesh(raw, "+Z", 0);
+        // centre de la boîte englobante de la pièce, dans le repère de l'objet
+        let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
+        for (let j = 0; j < raw.pos.length; j += 3) { const x = raw.pos[j], y = raw.pos[j + 1]; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
+        let tx = (ax + bx) / 2, ty = (ay + by) / 2;
+        for (let r = 0; r < k; r++) { const t = tx; tx = -ty; ty = t; }
+        const piece = { id: S.src + "#" + i + "|" + key, name: built.length > 1 ? O.name + ", morceau " + (i + 1) + "/" + built.length : O.name, base, k, t: [tx, ty], spin: S.spin, obj: O, part: i };
+        pieces.push(piece);
+        const hw = (k % 2 ? base.size[1] : base.size[0]) / 2, hh = (k % 2 ? base.size[0] : base.size[1]) / 2;
+        x0 = Math.min(x0, tx - hw); x1 = Math.max(x1, tx + hw); y0 = Math.min(y0, ty - hh); y1 = Math.max(y1, ty + hh);
+      });
+      frame = [2 * Math.max(-x0, x1), 2 * Math.max(-y0, y1)];
     } else if (S.src === "demo") {
       const base = orientMesh(makeDemoPlate(+$("dL").value || 340, +$("dW").value || 190, +$("dT").value || 2.4, +$("dR").value || 0, +$("dC").value || 0, 4), "+Z", S.spin);
       pieces = [{ id: "demo", name: "Plaque de test", base, k: 0, t: [0, 0], spin: S.spin }]; frame = base.size.slice(0, 2);
@@ -1091,7 +1388,8 @@ async function rebuildWorkspace() {
     const tris = pieces.reduce((a, p) => a + p.base.tri.length / 3, 0);
     const big = pieces.some(p => Math.max(p.base.size[0], p.base.size[1]) > 256);
     info.className = "msg" + (big ? "" : " ok");
-    info.innerHTML = "<b>" + (S.src.startsWith("side:") ? SIDE_NAMES[S.src.slice(5)] + " (2 coques)" : pieces[0].name) + "</b>, " +
+    const objInfo = S.src.startsWith("obj:") ? OBJECTS[S.src.slice(4)].name + (pieces.length > 1 ? " (" + pieces.length + " morceaux à assembler)" : "") : null;
+    info.innerHTML = "<b>" + (S.src.startsWith("side:") ? SIDE_NAMES[S.src.slice(5)] + " (2 coques)" : objInfo || pieces[0].name) + "</b>, " +
       frame[0].toFixed(0) + " × " + frame[1].toFixed(0) + " mm" +
       (big ? '<div class="note warn">Plus grand que 256 mm : il faut une imprimante grand format ou découper la coque dans le slicer.</div>' : "");
   } catch (e) { if (seq !== rebuildSeq) return; S.pieces = []; info.className = "msg err"; info.textContent = e.message; }
@@ -1108,6 +1406,14 @@ function setConsoleUI(c) {
   S.console = c;
   document.querySelectorAll("#consoleSel button").forEach(b => b.classList.toggle("on", b.dataset.c === c));
   document.querySelectorAll("#parts [data-console]").forEach(el => el.classList.toggle("hidden", el.dataset.console !== c));
+  const isCon = !!CONSOLES[c], conTab = document.querySelector('.tabs button[data-t="vcon"]');
+  conTab.classList.toggle("hidden", !isCon);
+  if (!isCon && conTab.classList.contains("on")) document.querySelector('.tabs button[data-t="v2d"]').click();
+  const label = isCon ? CONSOLES[c].name : OBJ_CATS[c].name;
+  $("brandModel").textContent = "pour " + label;
+  document.title = "Atelier Coque — " + label;
+  $("baseLbl").textContent = isCon ? "Coque, filament 1" : "Fond, filament 1";
+  $("tips").textContent = isCon ? TIPS_CONSOLE : OBJ_CATS[c].tips;
   if (typeof showConsoleModel === "function") showConsoleModel(c);
 }
 function selectSource(src, spin) {
@@ -1119,11 +1425,13 @@ function selectSource(src, spin) {
   if (spin !== undefined) S.spin = spin;
   $("demoBox").classList.toggle("hidden", S.src !== "demo");
   $("stlBox").classList.toggle("hidden", S.src !== "stl");
+  $("objBox").classList.toggle("hidden", !S.src.startsWith("obj:"));
+  if (S.src.startsWith("obj:")) renderObjBox(OBJECTS[S.src.slice(4)]);
   $("spinRow").classList.toggle("hidden", S.src.startsWith("side:"));
   return rebuildWorkspace();
 }
 document.querySelectorAll("#parts button").forEach(b => b.onclick = () => selectSource(b.dataset.v));
-document.querySelectorAll("#consoleSel button").forEach(b => b.onclick = () => { if (S.console !== b.dataset.c) selectSource("side:" + CONSOLES[b.dataset.c].sides[0]); });
+document.querySelectorAll("#consoleSel button").forEach(b => b.onclick = () => { const c = b.dataset.c; if (S.console !== c) selectSource(CONSOLES[c] ? "side:" + CONSOLES[c].sides[0] : OBJ_CATS[c].first); });
 ["dL", "dW", "dT", "dR", "dC"].forEach(id => $(id).addEventListener("change", rebuildWorkspace));
 $("face").onchange = () => { S.face = $("face").value; rebuildWorkspace(); };
 $("spin").onclick = () => { S.spin = (S.spin + 1) % 4; rebuildWorkspace(); };
@@ -1501,7 +1809,7 @@ function draw2DNow() {
   };
   if (S.img) outline(S.rect.cx, S.rect.cy, S.rect.w, S.rect.h, S.rect.rot, S.sel === "img" ? "#6ea0ff" : "#6ea0ff55");
   for (const t of S.texts) if (t._m && S.sel === t.id) outline(t.cx, t.cy, t._m.wmm, t._m.hmm, t.rot, "#ffb547");
-  $("ov2d").textContent = (S.pieces.length > 1 ? "Côté entier, console debout, " : "Vue de dessus, ") + fw.toFixed(0) + " × " + fh.toFixed(0) + " mm. " +
+  $("ov2d").textContent = (S.pieces.length > 1 ? (S.src.startsWith("obj:") ? "Plaque entière, " + S.pieces.length + " morceaux, " : "Côté entier, console debout, ") : "Vue de dessus, ") + fw.toFixed(0) + " × " + fh.toFixed(0) + " mm. " +
     (S.img || S.texts.length ? "Glisse pour déplacer, molette pour redimensionner." : "Ajoute une image pour commencer.");
 }
 // glisser / molette : texte touché en priorité, sinon l'image
@@ -1588,7 +1896,9 @@ function show3DPieces() {
   S.pieces.forEach((p, i) => {
     const g = gen && gen.pieces[i];
     const o = meshObject(g ? g.mesh : p.base, g ? g.ext : null, fm.cols);
-    o.rotation.z = p.k * Math.PI / 2; o.position.set(p.t[0], p.t[1], 0);
+    // plaque en plusieurs morceaux : on les écarte un peu pour voir les queues d'aronde
+    const gap = p.obj && S.pieces.length > 1 ? (i - (S.pieces.length - 1) / 2) * 10 : 0;
+    o.rotation.z = p.k * Math.PI / 2; o.position.set(p.t[0] + (p.k % 2 ? 0 : gap), p.t[1] + (p.k % 2 ? gap : 0), 0);
     group3D.add(o);
   });
   V3.scene.add(group3D);
@@ -1713,6 +2023,7 @@ function updateConsoleDesign() {
 }
 // affiche la console choisie (et charge son modèle la première fois)
 function showConsoleModel(kind) {
+  if (!CONSOLES[kind]) { for (const Mo of Object.values(MODELS)) { if (Mo.group) Mo.group.visible = false; if (Mo.overlay) Mo.overlay.visible = false; } return; }
   for (const [k, Mo] of Object.entries(MODELS)) { if (Mo.group) Mo.group.visible = k === kind; if (Mo.overlay) Mo.overlay.visible = k === kind; }
   if (!MODELS[kind]) { MODELS[kind] = { loading: true }; (kind === "std" ? loadStdModel() : loadSlimModel()).catch(e => { console.warn("Modèle de la console indisponible.", e); delete MODELS[kind]; }); }
   else if (MODELS[kind].group) {
@@ -1749,9 +2060,9 @@ async function loadSlimModel() {
     const bb = new THREE.Box3().setFromObject(root);
     root.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
     const group = new THREE.Group(); group.add(root); group.scale.setScalar(CH / (bb.max.y - bb.min.y));
-    group.visible = S.console !== "std"; consoleRoot.add(group);
+    group.visible = S.console === "slim"; consoleRoot.add(group);
     MODELS.slim = { group, overlay: null, height: CH };
-    if (S.console !== "std") showConsoleModel("slim");
+    if (S.console === "slim") showConsoleModel("slim");
 }
 // PS5 standard : modèle compact (sommets en mm, déjà centré, pied à y = 0)
 async function loadStdModel() {
@@ -1856,7 +2167,7 @@ function updateUI() {
   $("gen").disabled = !(S.pieces.length && ((S.img && S.labels) || S.texts.length)) || S.busy;
   const fm = filaments();
   $("stats").textContent = S.gen && S.genKey === geomKey() ? S.gen.pieces.reduce((a, g) => a + g.mesh.tri.length / 3, 0).toLocaleString("fr-FR") + " triangles, " + (fm.cols.length - 1) + " filaments" : "";
-  $("dl").textContent = S.pieces.length > 1 ? "Télécharger les 2 coques" : "Télécharger le .3mf";
+  $("dl").textContent = S.pieces.length > 1 ? (S.src.startsWith("obj:") ? "Télécharger les " + S.pieces.length + " morceaux" : "Télécharger les 2 coques") : "Télécharger le .3mf";
 }
 // frontières de couleurs de l'image (image intégrale) : on ne redécoupe que là où la couleur change
 function imageBoundaryTest() {
@@ -1924,7 +2235,7 @@ $("gen").onclick = async () => {
       const p = S.pieces[i];
       const mesh = await refineMesh(p.base, HUGE, L, async (pass, nt) => {
         bar.style.width = Math.min(95, 5 + 90 * (i + Math.min(1, (pass + 1) / 12)) / n) + "%";
-        $("genMsg").textContent = (n > 1 ? "Coque " + (i + 1) + "/" + n + " · " : "") + "découpe… " + Math.round(nt / 1000).toLocaleString("fr-FR") + " k triangles";
+        $("genMsg").textContent = (n > 1 ? (p.obj ? "Morceau " : "Coque ") + (i + 1) + "/" + n + " · " : "") + "découpe… " + Math.round(nt / 1000).toLocaleString("fr-FR") + " k triangles";
         await tick();
       }, 4e6, makeNeedSplit(p, imgTest, L));
       const g = { piece: p, mesh, ext: paintMeshFn(mesh, makeSampler(p, fm)) };
@@ -1937,7 +2248,7 @@ $("gen").onclick = async () => {
     document.querySelector('.tabs button[data-t="v3d"]').click();
     $("stale").style.display = "none";
     $("genMsg").className = "msg ok";
-    $("genMsg").textContent = "Prêt ! " + out.reduce((a, g) => a + g.mesh.tri.length / 3, 0).toLocaleString("fr-FR") + " triangles" + (n > 1 ? " sur " + n + " coques." : ".");
+    $("genMsg").textContent = "Prêt ! " + out.reduce((a, g) => a + g.mesh.tri.length / 3, 0).toLocaleString("fr-FR") + " triangles" + (n > 1 ? " sur " + n + (S.src.startsWith("obj:") ? " morceaux." : " coques.") : ".");
   } catch (e) { $("genMsg").className = "msg err"; $("genMsg").textContent = e.message; }
   S.busy = false; invalidateGeom(); setTimeout(() => { prog.style.display = "none"; }, 600);
 };
@@ -1963,19 +2274,23 @@ $("dl").onclick = async () => {
   try {
     const fm = filaments(), mode = $("mode").value, files = {}, sizes = [];
     let counts = [];
+    const objE = S.src.startsWith("obj:") ? OBJECTS[S.src.slice(4)] : null;
     for (const g of S.gen.pieces) {
-      const name = "ps5-slim-" + (FILE_NAMES[g.piece.id] || (g.piece.id === "stl" ? "coque-perso" : "plaque-test"));
-      const parts = build3MFFiles(g.mesh, g.ext, fm.cols, { mode, title: "PS5 Slim — " + g.piece.name });
+      const name = objE ? objE.file + (S.gen.pieces.length > 1 ? "-morceau-" + (g.piece.part + 1) : "")
+        : (S.console === "std" ? "ps5-" : "ps5-slim-") + (FILE_NAMES[g.piece.id] || (g.piece.id === "stl" ? "coque-perso" : "plaque-test"));
+      const parts = build3MFFiles(g.mesh, g.ext, fm.cols, { mode, title: objE ? g.piece.name : (S.console === "std" ? "PS5 — " : "PS5 Slim — ") + g.piece.name });
       const z = {}; for (const k in parts) { const v = parts[k]; z[k] = strToU8(Array.isArray(v) ? v.join("") : v); }
       files[name + ".3mf"] = zipSync(z, { level: 6 });
       for (const e of g.ext) counts[e] = (counts[e] || 0) + 1;
       sizes.push(g.piece.base.size);
     }
     const names = Object.keys(files), side = S.pieces.length > 1;
-    const zipName = side ? "ps5-slim-" + (S.src === "side:logo" ? "cote-logo" : "autre-cote") : names[0].replace(".3mf", "");
+    const zipName = objE ? objE.file : side ? ({ "side:logo": "ps5-slim-cote-logo", "side:autre": "ps5-slim-autre-cote", "side:std-lecteur": "ps5-cote-lecteur", "side:std-autre": "ps5-autre-cote" })[S.src] || "ps5-coques" : names[0].replace(".3mf", "");
     const dn = await getDownloads();
     if (dn || side) {
-      const pack = { "LISEZMOI.txt": strToU8(readmeText(fm.cols, counts, sizes[0], mode) + (side ? "\r\nCe dossier contient les deux coques du côté : " + names.join(" et ") + ".\r\nImprime-les séparément (une par plateau).\r\n" : "")) };
+      const extra = objE ? (side ? "\r\nCe dossier contient " + names.length + " morceaux : " + names.join(", ") + ".\r\nImprime-les séparément, puis emboîte les queues d'aronde et colle-les (colle cyanoacrylate).\r\n" : "") + (objE.readme ? "\r\n" + objE.readme + "\r\n" : "")
+        : side ? "\r\nCe dossier contient les deux coques du côté : " + names.join(" et ") + ".\r\nImprime-les séparément (une par plateau).\r\n" : "";
+      const pack = { "LISEZMOI.txt": strToU8(readmeText(fm.cols, counts, sizes[0], mode, objE ? objE.name : null) + extra) };
       for (const n of names) pack[n] = [files[n], { level: 0 }];
       const zip = zipSync(pack);
       if (dn) await dn.save({ filename: zipName + ".zip", data: new Blob([zip]) }); else save(zipName + ".zip", zip, "application/zip");
@@ -1998,6 +2313,7 @@ function lightState() {
   return {
     src: S.src, spin: S.spin, face: S.face,
     demo: ["dL", "dW", "dT", "dR", "dC"].map(id => +$(id).value),
+    obj: JSON.parse(JSON.stringify(S.objParams)),
     rect: { ...S.rect }, baseColor: S.baseColor,
     slots: S.slots.map(x => ({ color: x.color, merge: x.merge })),
     texts: S.texts.map(t => ({ id: t.id, text: t.text, font: t.font, size: t.size, color: t.color, cx: t.cx, cy: t.cy, rot: t.rot })),
@@ -2026,7 +2342,9 @@ async function restore(snap) {
     const L = snap.light;
     ["dL", "dW", "dT", "dR", "dC"].forEach((id, i) => { $(id).value = L.demo[i]; });
     S.face = L.face; $("face").value = L.face;
-    if (L.src !== S.src || L.spin !== S.spin) { S.keepRect = true; await selectSource(L.src, L.spin); }
+    const objChanged = JSON.stringify(L.obj || {}) !== JSON.stringify(S.objParams);
+    S.objParams = JSON.parse(JSON.stringify(L.obj || {}));
+    if (L.src !== S.src || L.spin !== S.spin || objChanged) { S.keepRect = true; await selectSource(L.src, L.spin); }
     S.img = snap.img; S.centers = snap.centers; S.labels = snap.labels; S.labVer = snap.labVer;
     S.slots = L.slots.map(x => ({ ...x })); S.baseColor = L.baseColor; tint = null;
     S.rect = { ...L.rect };
@@ -2265,7 +2583,11 @@ applyTheme(theme0);
 try { if (localStorage.getItem("atelier-nav") === "0") setNav(false); } catch (e) { }
 $("spinRow").classList.add("hidden");
 renderSlots(); resize3D(); syncPlaceUI(); updateHistoryUI();
-rebuildWorkspace().then(() => { H.last = snapshot(); if (location.hash === "#exemples") { autosaveReady = true; openGallery(); } else offerResume(); });
+rebuildWorkspace().then(async () => {
+  // lien direct vers un objet depuis l'accueil : atelier.html#objet=sous-verre
+  const m = location.hash.match(/^#objet=([\w-]+)$/), cat = m && ({ "sous-verre": "sousverre" })[m[1]] || (m && m[1]);
+  if (cat && OBJ_CATS[cat]) { await selectSource(OBJ_CATS[cat].first); H.last = snapshot(); autosaveReady = true; return; }
+  H.last = snapshot(); if (location.hash === "#exemples") { autosaveReady = true; openGallery(); } else offerResume(); });
 
 // =====================================================================================
 // Compte (Supabase) : la connexion et le profil sont sur compte.html ; ici on enregistre
