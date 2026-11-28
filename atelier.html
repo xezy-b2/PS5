@@ -373,8 +373,9 @@
       <div class="grp hidden" data-console="plaque">Forme de la plaque</div>
       <button data-console="plaque" class="hidden" data-v="obj:pl-rect"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="13" width="11.5" height="14" rx="2"/><rect class="pk-on" x="13.5" y="13" width="11.5" height="14" rx="2"/></svg><span><b>Rectangle</b><small>Découpée si trop grande</small></span></button>
       <button data-console="plaque" class="hidden" data-v="obj:pl-ovale"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><ellipse class="pk-on" cx="13" cy="20" rx="12" ry="8"/></svg><span><b>Ovale</b><small>Une pièce, 250 mm max.</small></span></button>
-      <div class="grp hidden" data-console="dock">Façade à coller sur le dock</div>
-      <button data-console="dock" class="hidden" data-v="obj:dock2"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="11" width="24" height="15" rx="2.5"/></svg><span><b>Façade avant</b><small>199 × 108 mm</small></span></button>
+      <div class="grp hidden" data-console="dock">Façade du dock</div>
+      <button data-console="dock" class="hidden" data-v="obj:dock2"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M1 29V17a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v12z"/></svg><span><b>Façade clipsable</b><small>S'emboîte, sans colle</small></span></button>
+      <button data-console="dock" class="hidden" data-v="obj:dock2-plat"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="11" width="24" height="15" rx="2.5"/></svg><span><b>Façade à coller</b><small>Plate, 1,6 mm</small></span></button>
       <div class="grp hidden" data-console="autre">Autre</div>
       <button data-console="autre" class="hidden" data-v="demo"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="2" y="8" width="22" height="24" rx="4"/></svg><span><b>Plaque test</b><small>Sur mesure</small></span></button>
       <button data-console="autre" class="hidden" data-v="stl"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-off" d="M4 6h12l6 6v22H4z"/><path class="pk-on" d="M8 22l5-5 5 5h-3v6h-4v-6z"/></svg><span><b>Mon STL</b><small>Importer</small></span></button>
@@ -865,8 +866,8 @@ function build3MFFiles(mesh, ext, colors, opts) {
   if (!prusa) {
     out.push('<basematerials id="1">\n');
     for (let i = 1; i < colors.length; i++) out.push('<base name="Filament ' + i + '" displaycolor="' + colors[i].toUpperCase() + 'FF"/>\n');
-    out.push('</basematerials>\n<object id="2" type="model" name="Coque PS5 Slim" pid="1" pindex="0">\n');
-  } else out.push('<object id="2" type="model" name="Coque PS5 Slim">\n');
+    out.push('</basematerials>\n<object id="2" type="model" name="' + String(opts.title || "Coque PS5 Slim").replace(/[&<>"]/g, "") + '" pid="1" pindex="0">\n');
+  } else out.push('<object id="2" type="model" name="' + String(opts.title || "Coque PS5 Slim").replace(/[&<>"]/g, "") + '">\n');
   out.push('<mesh>\n<vertices>\n');
   const { pos, tri } = mesh, nV = pos.length / 3, nT = tri.length / 3;
   let buf = [];
@@ -1218,6 +1219,50 @@ function plaqueTiles(L, H, R, maxTile) {
   return tiles;
 }
 
+
+// ---- façade clipsable : plaque + lèvre en U au dos qui enserre l'avant du dock ----
+// La pièce est construite décor vers le haut (pour peindre le dessus), lèvre dessous ;
+// au téléchargement, elle est retournée pour s'imprimer décor contre le plateau, sans support.
+function makeDockCover(p) {
+  const w = p.lw, L = p.ld, T = p.t, W = p.dw + 2 * p.jeu + 2 * w, H = p.h, R = Math.min(p.r, H - 1, W / 2 - 1);
+  const arc = (cx, cy, r, a0, a1) => { const st = Math.max(6, Math.ceil(Math.abs(a1 - a0) * Math.max(r, 1) / 1.2)), o = []; for (let i = 0; i <= st; i++) { const a = a0 + (a1 - a0) * i / st; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
+  const ri = Math.max(0.5, R - w), cR = [W / 2 - R, H / 2 - R], cL = [-W / 2 + R, H / 2 - R];
+  // contour extérieur, du coin bas droit au coin bas gauche (sens anti-horaire)
+  const outerPath = [[W / 2, -H / 2], ...arc(cR[0], cR[1], R, 0, Math.PI / 2), ...arc(cL[0], cL[1], R, Math.PI / 2, Math.PI), [-W / 2, -H / 2]];
+  // contour intérieur de la lèvre, du bas droit au bas gauche (mêmes centres : épaisseur constante)
+  const innerPath = [[W / 2 - w, -H / 2], ...arc(cR[0], cR[1], ri, 0, Math.PI / 2), ...arc(cL[0], cL[1], ri, Math.PI / 2, Math.PI), [-W / 2 + w, -H / 2]];
+  const O = [[-W / 2 + w, -H / 2], [W / 2 - w, -H / 2], ...outerPath.slice(0, -1), [-W / 2, -H / 2]];
+  const I = innerPath;                                                     // poche (dos de la plaque)
+  const U = [[-W / 2, -H / 2], [-W / 2 + w, -H / 2], ...innerPath.slice().reverse().slice(1, -1), [W / 2 - w, -H / 2], ...outerPath];
+  const out = [];
+  const tri = (a, b, c) => out.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  const cap = (poly, z, up) => {
+    for (const t of triangulate(poly, [])) {
+      const area = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]);
+      if (Math.abs(area) < 1e-12) continue;
+      const A = [t[0][0], t[0][1], z], B = [t[1][0], t[1][1], z], C = [t[2][0], t[2][1], z];
+      if ((area > 0) === up) tri(A, B, C); else tri(A, C, B);
+    }
+  };
+  const band = (path, z0, z1) => { for (let i = 0; i + 1 < path.length; i++) { const a = path[i], b = path[i + 1]; tri([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1]); tri([a[0], a[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]); } };
+  cap(O, L + T, true);                       // face décorée
+  cap(I, L, false);                          // dos de la plaque, dans la poche
+  cap(U, 0, false);                          // tranche de la lèvre
+  band(outerPath, 0, L); band(outerPath, L, L + T);
+  band([[-W / 2, -H / 2], [-W / 2 + w, -H / 2]], 0, L); band([[-W / 2, -H / 2], [-W / 2 + w, -H / 2]], L, L + T);
+  band([[W / 2 - w, -H / 2], [W / 2, -H / 2]], 0, L); band([[W / 2 - w, -H / 2], [W / 2, -H / 2]], L, L + T);
+  band([[-W / 2 + w, -H / 2], [W / 2 - w, -H / 2]], L, L + T);
+  band(innerPath.slice().reverse(), 0, L);   // paroi intérieure de la lèvre, tournée vers la poche
+  return out;
+}
+// retourne la pièce (180° autour de X) pour l'imprimer face décorée sur le plateau
+function flipForPrint(mesh) {
+  const pos = Float64Array.from(mesh.pos); let zmax = -Infinity;
+  for (let i = 2; i < pos.length; i += 3) zmax = Math.max(zmax, pos[i]);
+  for (let i = 0; i < pos.length; i += 3) { pos[i + 1] = -pos[i + 1]; pos[i + 2] = zmax - pos[i + 2]; }
+  return Object.assign({}, mesh, { pos });
+}
+
 const OBJ_CATS = {
   sousverre: { name: "Sous-verre", first: "obj:sv-rond",
     tips: "Imprime à plat, décor vers le haut, en PLA ou PETG. Le PETG supporte mieux les tasses chaudes. Colle 4 patins en feutre ou en silicone dessous pour ne pas rayer la table." },
@@ -1226,7 +1271,7 @@ const OBJ_CATS = {
   plaque: { name: "Plaque, enseigne", first: "obj:pl-rect",
     tips: "Imprime chaque morceau à plat, décor vers le haut, un par plateau si besoin. Emboîte les queues d'aronde, puis colle-les à la colle cyanoacrylate. Fixe la plaque avec des vis de 4 mm ou de l'adhésif double face." },
   dock: { name: "Dock Switch 2", first: "obj:dock2",
-    tips: "Mesure la face avant de ton dock avant d'imprimer et ajuste les cotes. Imprime à plat, décor vers le haut, en 1,6 mm, puis colle la façade avec de l'adhésif double face fin (type 3M VHB 0,4 mm). Ne bouche pas les aérations du dock." },
+    tips: "Façade clipsable : le fichier téléchargé est déjà retourné, décor contre le plateau, sans support. Fais d'abord un essai rapide en une couleur pour régler le jeu sur ton dock. Version à coller : mesure la face avant de ton dock, imprime à plat, décor vers le haut, en 1,6 mm, puis colle la façade avec de l'adhésif double face fin (type 3M VHB 0,4 mm). Ne bouche pas les aérations du dock." },
   autre: { name: "Autre objet", first: "demo",
     tips: "Imprime la pièce à plat, face décorée vers le haut. Dans Bambu Studio 2.9+, une fenêtre propose d'associer chaque couleur à un filament." },
 };
@@ -1276,7 +1321,14 @@ const OBJECTS = {
       return [{ outer: sh(0), T: p.t, rim: rimOf(sh, p), holes: p.vis ? [circlePts(-p.l / 2 + m, 0, 2.25, 36), circlePts(p.l / 2 - m, 0, 2.25, 36)] : [] }];
     } },
 
-  "dock2": { cat: "dock", name: "Façade de dock Switch 2", file: "facade-dock-switch2",
+  "dock2": { cat: "dock", name: "Façade clipsable pour dock Switch 2", file: "facade-dock-switch2", flip: true,
+    params: [PRM("dw", "Largeur du dock (mm)", 201, 150, 240, 0.5), PRM("h", "Hauteur de la façade (mm)", 115.5, 60, 140, 0.5), PRM("r", "Rayon des coins du haut (mm)", 32, 0, 50),
+      PRM("t", "Épaisseur de la façade (mm)", 3.75, 2, 6, 0.25), PRM("ld", "Profondeur de la lèvre (mm)", 3.75, 2, 10, 0.25), PRM("lw", "Épaisseur de la lèvre (mm)", 2.5, 1.2, 4, 0.1),
+      PRM("jeu", "Jeu de chaque côté (mm)", 0, -0.4, 1, 0.1)],
+    build: p => [{ raw: makeDockCover(p) }],
+    note: p => "La lèvre au dos enserre les côtés et le haut du dock, ouverte en bas : la façade s'emboîte par serrage, sans colle. Ouverture intérieure : " + (p.dw + 2 * p.jeu).toFixed(1).replace(".", ",") + " mm. Si elle force trop, monte le jeu à 0,1 ou 0,2 mm ; si elle glisse, descends-le.",
+    readme: "Impression : le fichier est déjà retourné, face décorée contre le plateau (un plateau texturé donne un joli grain, comme une coque d'origine). Aucun support nécessaire.\r\nPose : présente la façade par le haut du dock et pousse-la jusqu'à ce que la lèvre enserre les côtés." },
+  "dock2-plat": { cat: "dock", name: "Façade à coller pour dock Switch 2", file: "facade-dock-switch2-a-coller",
     params: [PRM("l", "Largeur (mm)", 199, 150, 230), PRM("h", "Hauteur (mm)", 108, 60, 130), PRM("t", "Épaisseur (mm)", 1.6, 1, 4, 0.2), PRM("r", "Rayon des angles (mm)", 8, 0, 30)],
     build: p => [{ outer: filletPoly(rectPts(p.l, p.h), p.r), holes: [], T: p.t }],
     note: () => "Cotes de départ d'après le dock officiel (201 × 115 × 51,2 mm, pieds compris), un peu en retrait des bords arrondis. Vérifie-les avec un réglet sur ton dock.",
@@ -1363,7 +1415,7 @@ async function rebuildWorkspace() {
       const prm = objParams(O), built = O.build(prm), key = JSON.stringify(prm), k = S.spin % 4;
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       built.forEach((part, i) => {
-        const raw = makeSolid(part), base = orientMesh(raw, "+Z", 0);
+        const raw = part.raw ? weld(Float64Array.from(part.raw)) : makeSolid(part), base = orientMesh(raw, "+Z", 0);
         // centre de la boîte englobante de la pièce, dans le repère de l'objet
         let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
         for (let j = 0; j < raw.pos.length; j += 3) { const x = raw.pos[j], y = raw.pos[j + 1]; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
@@ -2278,7 +2330,7 @@ $("dl").onclick = async () => {
     for (const g of S.gen.pieces) {
       const name = objE ? objE.file + (S.gen.pieces.length > 1 ? "-morceau-" + (g.piece.part + 1) : "")
         : (S.console === "std" ? "ps5-" : "ps5-slim-") + (FILE_NAMES[g.piece.id] || (g.piece.id === "stl" ? "coque-perso" : "plaque-test"));
-      const parts = build3MFFiles(g.mesh, g.ext, fm.cols, { mode, title: objE ? g.piece.name : (S.console === "std" ? "PS5 — " : "PS5 Slim — ") + g.piece.name });
+      const parts = build3MFFiles(objE && objE.flip ? flipForPrint(g.mesh) : g.mesh, g.ext, fm.cols, { mode, title: objE ? g.piece.name : (S.console === "std" ? "PS5 — " : "PS5 Slim — ") + g.piece.name });
       const z = {}; for (const k in parts) { const v = parts[k]; z[k] = strToU8(Array.isArray(v) ? v.join("") : v); }
       files[name + ".3mf"] = zipSync(z, { level: 6 });
       for (const e of g.ext) counts[e] = (counts[e] || 0) + 1;
