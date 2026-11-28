@@ -374,8 +374,7 @@
       <button data-console="plaque" class="hidden" data-v="obj:pl-rect"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="13" width="11.5" height="14" rx="2"/><rect class="pk-on" x="13.5" y="13" width="11.5" height="14" rx="2"/></svg><span><b>Rectangle</b><small>Découpée si trop grande</small></span></button>
       <button data-console="plaque" class="hidden" data-v="obj:pl-ovale"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><ellipse class="pk-on" cx="13" cy="20" rx="12" ry="8"/></svg><span><b>Ovale</b><small>Une pièce, 250 mm max.</small></span></button>
       <div class="grp hidden" data-console="dock">Façade du dock</div>
-      <button data-console="dock" class="hidden" data-v="obj:dock2"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M1 29V17a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v12z"/></svg><span><b>Façade clipsable</b><small>S'emboîte, sans colle</small></span></button>
-      <button data-console="dock" class="hidden" data-v="obj:dock2-plat"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="11" width="24" height="15" rx="2.5"/></svg><span><b>Façade à coller</b><small>Plate, 1,6 mm</small></span></button>
+      <button data-console="dock" class="hidden" data-v="obj:dock2"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M1 29V17a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v12z"/></svg><span><b>Façade clipsable</b><small>S'emboîte, sans colle, contour libre</small></span></button>
       <div class="grp hidden" data-console="autre">Autre</div>
       <button data-console="autre" class="hidden" data-v="demo"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="2" y="8" width="22" height="24" rx="4"/></svg><span><b>Plaque test</b><small>Sur mesure</small></span></button>
       <button data-console="autre" class="hidden" data-v="stl"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-off" d="M4 6h12l6 6v22H4z"/><path class="pk-on" d="M8 22l5-5 5 5h-3v6h-4v-6z"/></svg><span><b>Mon STL</b><small>Importer</small></span></button>
@@ -1223,37 +1222,224 @@ function plaqueTiles(L, H, R, maxTile) {
 // ---- façade clipsable : plaque + lèvre en U au dos qui enserre l'avant du dock ----
 // La pièce est construite décor vers le haut (pour peindre le dessus), lèvre dessous ;
 // au téléchargement, elle est retournée pour s'imprimer décor contre le plateau, sans support.
-function makeDockCover(p) {
-  const w = p.lw, L = p.ld, T = p.t, W = p.dw + 2 * p.jeu + 2 * w, H = p.h, R = Math.min(p.r, H - 1, W / 2 - 1);
+// Option : le haut de la façade suit l'image qui dépasse (pointes, oreilles…).
+let clipperP = null;
+function loadClipper() {
+  if (window.ClipperLib) return Promise.resolve();
+  return clipperP || (clipperP = new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js";
+    s.onload = ok; s.onerror = () => { clipperP = null; ko(new Error("Impossible de charger l'outil de contours. Vérifie ta connexion.")); };
+    document.head.appendChild(s);
+  }));
+}
+const CK = 1000;                                     // coordonnées entières au micron
+const toIP = pts => pts.map(p => ({ X: Math.round(p[0] * CK), Y: Math.round(p[1] * CK) }));
+const fromIP = path => path.map(q => [q.X / CK, q.Y / CK]);
+const roundUm = pts => pts.map(p => [Math.round(p[0] * CK) / CK, Math.round(p[1] * CK) / CK]);
+
+// contours d'un masque binaire (carrés marchants), intérieur à gauche : extérieurs anti-horaires
+function traceMask(m, nx, ny, x0, y0, res) {
+  const v = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny) ? 0 : m[j * nx + i];
+  const next = new Map(), pt = new Map(), key = (X, Y) => X + "," + Y;
+  for (let j = -1; j < ny; j++) for (let i = -1; i < nx; i++) {
+    const c = [v(i, j), v(i + 1, j), v(i + 1, j + 1), v(i, j + 1)];
+    if ((c[0] | c[1] | c[2] | c[3]) === 0 || (c[0] & c[1] & c[2] & c[3]) === 1) continue;
+    const mid = [[2 * i + 1, 2 * j], [2 * i + 2, 2 * j + 1], [2 * i + 1, 2 * j + 2], [2 * i, 2 * j + 1]];
+    for (let e = 0; e < 4; e++) {
+      if (!(c[e] === 1 && c[(e + 1) % 4] === 0)) continue;
+      let f = (e + 1) % 4;
+      while (!(c[f] === 0 && c[(f + 1) % 4] === 1)) f = (f + 1) % 4;
+      const k = key(mid[e][0], mid[e][1]);
+      next.set(k, key(mid[f][0], mid[f][1])); pt.set(k, mid[e]);
+    }
+  }
+  const loops = [], seen = new Set();
+  for (const [k0] of next) {
+    if (seen.has(k0)) continue;
+    const loop = []; let k = k0;
+    while (k !== undefined && !seen.has(k)) {
+      seen.add(k);
+      const q = pt.get(k); if (!q) break;
+      loop.push([x0 + (q[0] / 2 + 0.5) * res, y0 + (q[1] / 2 + 0.5) * res]);
+      k = next.get(k);
+    }
+    if (loop.length > 2) loops.push(loop);
+  }
+  return loops;
+}
+// simplification (Douglas-Peucker) d'une boucle fermée
+function simplifyLoop(pts, tol) {
+  if (pts.length < 8) return pts;
+  let far = 0, fd = -1;
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]); if (d > fd) { fd = d; far = i; } }
+  const ext = pts.concat([pts[0]]);
+  return simplifyLoopOpen(ext.slice(0, far + 1), tol).slice(0, -1).concat(simplifyLoopOpen(ext.slice(far), tol).slice(0, -1));
+}
+function simplifyLoopOpen(pts, tol) {
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(), A = pts[a], B = pts[b], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1e-9;
+    let best = -1, bd = tol;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs(dx * (pts[i][1] - A[1]) - dy * (pts[i][0] - A[0])) / l; if (d > bd) { bd = d; best = i; } }
+    if (best >= 0) { keep[best] = 1; stack.push([a, best], [best, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+// zone de l'image qui dépasse en haut de la façade, rattachée à la façade (boucles en mm)
+function dockExtension(W, H, R, emax, opaque) {
+  const res = 0.25, x0 = -W / 2, y0 = H / 2 - R - 3, nx = Math.ceil(W / res), ny = Math.ceil((R + 3 + emax) / res);
+  const inO = (x, y, ins) => {
+    const ax = Math.abs(x), hw = W / 2 - ins, hh = H / 2 - ins;
+    if (ax > hw || y > hh || y < -hh) return false;
+    if (ax > W / 2 - R && y > H / 2 - R) return Math.hypot(ax - (W / 2 - R), y - (H / 2 - R)) <= R - ins;
+    return true;
+  };
+  let m = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + (i + 0.5) * res, y = y0 + (j + 0.5) * res;
+    m[j * nx + i] = inO(x, y, 1) || (Math.abs(x) < W / 2 - 0.3 && opaque(x, y)) ? 1 : 0;
+  }
+  const morph = (src, grow) => {        // dilatation / érosion d'un pixel (voisinage 3 × 3)
+    const o = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      let r = grow ? 0 : 1;
+      for (let dj = -1; dj <= 1 && (grow ? !r : r); dj++) for (let di = -1; di <= 1; di++) {
+        const a = i + di, b = j + dj, val = (a < 0 || b < 0 || a >= nx || b >= ny) ? (b < 0 ? 1 : 0) : src[b * nx + a];
+        if (grow && val) { r = 1; break; }
+        if (!grow && !val) { r = 0; break; }
+      }
+      o[j * nx + i] = r;
+    }
+    return o;
+  };
+  // supprime les filaments de moins d'un millimètre, puis bouche les petites fentes
+  m = morph(morph(m, false), false); m = morph(morph(m, true), true);
+  m = morph(morph(m, true), true); m = morph(morph(m, false), false);
+  // garde ce qui touche la façade
+  const keep = new Uint8Array(nx * ny), st = [];
+  for (let i = 0; i < nx; i++) if (m[i]) { keep[i] = 1; st.push(i); }
+  while (st.length) {
+    const c = st.pop(), i = c % nx, j = (c - i) / nx;
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
+      const q = b * nx + a; if (m[q] && !keep[q]) { keep[q] = 1; st.push(q); }
+    }
+  }
+  // bouche les trous (zones vides entourées)
+  const out = new Uint8Array(nx * ny);
+  for (let i = 0; i < nx; i++) for (const j of [ny - 1]) { const q = j * nx + i; if (!keep[q] && !out[q]) { out[q] = 1; st.push(q); } }
+  for (let j = 0; j < ny; j++) for (const i of [0, nx - 1]) { const q = j * nx + i; if (!keep[q] && !out[q]) { out[q] = 1; st.push(q); } }
+  while (st.length) {
+    const c = st.pop(), i = c % nx, j = (c - i) / nx;
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
+      const q = b * nx + a; if (!keep[q] && !out[q]) { out[q] = 1; st.push(q); }
+    }
+  }
+  for (let q = 0; q < nx * ny; q++) keep[q] = out[q] ? 0 : 1;
+  let any = false;
+  for (let j = 0; j < ny && !any; j++) for (let i = 0; i < nx; i++) if (keep[j * nx + i] && !inO(x0 + (i + 0.5) * res, y0 + (j + 0.5) * res, 0)) { any = true; break; }
+  if (!any) return [];
+  return traceMask(keep, nx, ny, x0, y0, res).filter(l => polyArea(l) > 1).map(l => simplifyLoop(l, 0.06));
+}
+// insère dans chaque boucle les sommets des autres boucles posés sur ses côtés (pas de jonction en T)
+function splitLoops(loops) {
+  const cell = 4000, grid = new Map(), K = (a, b) => a * 73856093 ^ b * 19349663;
+  for (const L of loops) for (const q of L) {
+    const k = K(Math.floor(q.X / cell), Math.floor(q.Y / cell));
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(q);
+  }
+  return loops.map(L => {
+    const out = [];
+    for (let i = 0; i < L.length; i++) {
+      const a = L[i], b = L[(i + 1) % L.length], dx = b.X - a.X, dy = b.Y - a.Y, l2 = dx * dx + dy * dy;
+      out.push(a);
+      if (!l2) continue;
+      const cand = [], seen = new Set();
+      for (let gx = Math.floor(Math.min(a.X, b.X) / cell); gx <= Math.floor(Math.max(a.X, b.X) / cell); gx++)
+        for (let gy = Math.floor(Math.min(a.Y, b.Y) / cell); gy <= Math.floor(Math.max(a.Y, b.Y) / cell); gy++)
+          for (const c of grid.get(K(gx, gy)) || []) {
+            const id = c.X + "," + c.Y; if (seen.has(id)) continue; seen.add(id);
+            if ((c.X === a.X && c.Y === a.Y) || (c.X === b.X && c.Y === b.Y)) continue;
+            const t = ((c.X - a.X) * dx + (c.Y - a.Y) * dy) / l2;
+            if (t <= 1e-9 || t >= 1 - 1e-9) continue;
+            if (Math.abs(dx * (c.Y - a.Y) - dy * (c.X - a.X)) / Math.sqrt(l2) > 1.5) continue;
+            cand.push([t, c]);
+          }
+      cand.sort((p, q) => p[0] - q[0]);
+      for (const [, c] of cand) out.push(c);
+    }
+    return out.filter((q, i) => { const p = out[(i + out.length - 1) % out.length]; return p.X !== q.X || p.Y !== q.Y; });
+  });
+}
+function makeDockCover(p, opaque) {
+  const C = ClipperLib, w = p.lw, L = p.ld, T = p.t, W = p.dw + 2 * p.jeu + 2 * w, H = p.h, R = Math.min(p.r, H - 1, W / 2 - 1);
   const arc = (cx, cy, r, a0, a1) => { const st = Math.max(6, Math.ceil(Math.abs(a1 - a0) * Math.max(r, 1) / 1.2)), o = []; for (let i = 0; i <= st; i++) { const a = a0 + (a1 - a0) * i / st; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
   const ri = Math.max(0.5, R - w), cR = [W / 2 - R, H / 2 - R], cL = [-W / 2 + R, H / 2 - R];
-  // contour extérieur, du coin bas droit au coin bas gauche (sens anti-horaire)
-  const outerPath = [[W / 2, -H / 2], ...arc(cR[0], cR[1], R, 0, Math.PI / 2), ...arc(cL[0], cL[1], R, Math.PI / 2, Math.PI), [-W / 2, -H / 2]];
-  // contour intérieur de la lèvre, du bas droit au bas gauche (mêmes centres : épaisseur constante)
-  const innerPath = [[W / 2 - w, -H / 2], ...arc(cR[0], cR[1], ri, 0, Math.PI / 2), ...arc(cL[0], cL[1], ri, Math.PI / 2, Math.PI), [-W / 2 + w, -H / 2]];
-  const O = [[-W / 2 + w, -H / 2], [W / 2 - w, -H / 2], ...outerPath.slice(0, -1), [-W / 2, -H / 2]];
-  const I = innerPath;                                                     // poche (dos de la plaque)
-  const U = [[-W / 2, -H / 2], [-W / 2 + w, -H / 2], ...innerPath.slice().reverse().slice(1, -1), [W / 2 - w, -H / 2], ...outerPath];
+  const outerPath = roundUm([[W / 2, -H / 2], ...arc(cR[0], cR[1], R, 0, Math.PI / 2), ...arc(cL[0], cL[1], R, Math.PI / 2, Math.PI), [-W / 2, -H / 2]]);
+  const innerPath = roundUm([[W / 2 - w, -H / 2], ...arc(cR[0], cR[1], ri, 0, Math.PI / 2), ...arc(cL[0], cL[1], ri, Math.PI / 2, Math.PI), [-W / 2 + w, -H / 2]]);
+  const O = [...roundUm([[-W / 2 + w, -H / 2], [W / 2 - w, -H / 2]]), ...outerPath.slice(0, -1), outerPath[outerPath.length - 1]];
+  const U = [roundUm([[-W / 2 + w, -H / 2]])[0], ...innerPath.slice().reverse().slice(1, -1), innerPath[0], ...outerPath];
+  const mk = () => new C.Clipper(C.Clipper.ioPreserveCollinear | C.Clipper.ioStrictlySimple);
+  // contour de la façade : arrondi d'origine, ou réuni avec l'image qui dépasse
+  let P = [{ outer: toIP(ccw(O)), holes: [] }];
+  if (p.ext && opaque) {
+    const E = dockExtension(W, H, R, p.emax, opaque);
+    if (E.length) {
+      const c = mk(), tree = new C.PolyTree();
+      c.AddPath(toIP(ccw(O)), C.PolyType.ptSubject, true);
+      c.AddPaths(E.map(l => toIP(ccw(l))), C.PolyType.ptClip, true);
+      c.Execute(C.ClipType.ctUnion, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+      P = C.JS.PolyTreeToExPolygons(tree).filter(e => Math.abs(C.Clipper.Area(e.outer)) > 1e6);
+    }
+  }
+  // dos de la plaque, hors de la lèvre
+  const c = mk(), tree = new C.PolyTree();
+  for (const e of P) { c.AddPath(e.outer, C.PolyType.ptSubject, true); c.AddPaths(e.holes, C.PolyType.ptSubject, true); }
+  c.AddPath(toIP(ccw(U)), C.PolyType.ptClip, true);
+  c.Execute(C.ClipType.ctDifference, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+  const D = C.JS.PolyTreeToExPolygons(tree).filter(e => Math.abs(C.Clipper.Area(e.outer)) > 100);
+  // mêmes sommets partout où les contours se touchent
+  const loops = [toIP(ccw(U))];
+  for (const e of P) loops.push(e.outer, ...e.holes);
+  for (const e of D) loops.push(e.outer, ...e.holes);
+  const S2 = splitLoops(loops).map(fromIP);
+  let n = 1;
+  const Uf = S2[0], Pf = P.map(e => { const o = { outer: ccw(S2[n++]), holes: [] }; for (let h = 0; h < e.holes.length; h++) o.holes.push(cw(S2[n++])); return o; });
+  const Df = D.map(e => { const o = { outer: ccw(S2[n++]), holes: [] }; for (let h = 0; h < e.holes.length; h++) o.holes.push(cw(S2[n++])); return o; });
   const out = [];
-  const tri = (a, b, c) => out.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-  const cap = (poly, z, up) => {
-    for (const t of triangulate(poly, [])) {
+  const tri = (a, b, c2) => out.push(a[0], a[1], a[2], b[0], b[1], b[2], c2[0], c2[1], c2[2]);
+  const cap = (outer, holes, z, up) => {
+    for (const t of triangulate(outer, holes)) {
       const area = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]);
       if (Math.abs(area) < 1e-12) continue;
-      const A = [t[0][0], t[0][1], z], B = [t[1][0], t[1][1], z], C = [t[2][0], t[2][1], z];
-      if ((area > 0) === up) tri(A, B, C); else tri(A, C, B);
+      const A = [t[0][0], t[0][1], z], B = [t[1][0], t[1][1], z], Cc = [t[2][0], t[2][1], z];
+      if ((area > 0) === up) tri(A, B, Cc); else tri(A, Cc, B);
     }
   };
-  const band = (path, z0, z1) => { for (let i = 0; i + 1 < path.length; i++) { const a = path[i], b = path[i + 1]; tri([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1]); tri([a[0], a[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]); } };
-  cap(O, L + T, true);                       // face décorée
-  cap(I, L, false);                          // dos de la plaque, dans la poche
-  cap(U, 0, false);                          // tranche de la lèvre
-  band(outerPath, 0, L); band(outerPath, L, L + T);
-  band([[-W / 2, -H / 2], [-W / 2 + w, -H / 2]], 0, L); band([[-W / 2, -H / 2], [-W / 2 + w, -H / 2]], L, L + T);
-  band([[W / 2 - w, -H / 2], [W / 2, -H / 2]], 0, L); band([[W / 2 - w, -H / 2], [W / 2, -H / 2]], L, L + T);
-  band([[-W / 2 + w, -H / 2], [W / 2 - w, -H / 2]], L, L + T);
-  band(innerPath.slice().reverse(), 0, L);   // paroi intérieure de la lèvre, tournée vers la poche
+  const wallLoop = (loop, z0, z1) => { for (let i = 0; i < loop.length; i++) { const a = loop[i], b = loop[(i + 1) % loop.length]; tri([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1]); tri([a[0], a[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]); } };
+  for (const e of Pf) { cap(e.outer, e.holes, L + T, true); wallLoop(e.outer, L, L + T); for (const h of e.holes) wallLoop(h, L, L + T); }
+  for (const e of Df) cap(e.outer, e.holes, L, false);
+  cap(ccw(Uf), [], 0, false); wallLoop(ccw(Uf), 0, L);
   return out;
+}
+// motif (image + textes) vu dans le repère de la pièce : vrai là où il est opaque
+function designOpaque(k) {
+  const img = S.img && S.labels, texts = S.texts.filter(t => t._m);
+  if (!img && !texts.length) return null;
+  const r = S.rect, cs = Math.cos(r.rot), sn = Math.sin(r.rot);
+  return (x, y) => {
+    let qx = x, qy = y;
+    for (let i = 0; i < k; i++) { const t = qx; qx = -qy; qy = t; }
+    for (const t of texts) if (inText(t, qx, qy)) return true;
+    if (!img) return false;
+    const dx = qx - r.cx, dy = qy - r.cy, u = (cs * dx + sn * dy) / r.w + 0.5, v = 0.5 - (-sn * dx + cs * dy) / r.h;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+    return S.labels[Math.floor(v * S.img.h) * S.img.w + Math.floor(u * S.img.w)] >= 0;
+  };
 }
 // retourne la pièce (180° autour de X) pour l'imprimer face décorée sur le plateau
 function flipForPrint(mesh) {
@@ -1271,7 +1457,7 @@ const OBJ_CATS = {
   plaque: { name: "Plaque, enseigne", first: "obj:pl-rect",
     tips: "Imprime chaque morceau à plat, décor vers le haut, un par plateau si besoin. Emboîte les queues d'aronde, puis colle-les à la colle cyanoacrylate. Fixe la plaque avec des vis de 4 mm ou de l'adhésif double face." },
   dock: { name: "Dock Switch 2", first: "obj:dock2",
-    tips: "Façade clipsable : le fichier téléchargé est déjà retourné, décor contre le plateau, sans support. Fais d'abord un essai rapide en une couleur pour régler le jeu sur ton dock. Version à coller : mesure la face avant de ton dock, imprime à plat, décor vers le haut, en 1,6 mm, puis colle la façade avec de l'adhésif double face fin (type 3M VHB 0,4 mm). Ne bouche pas les aérations du dock." },
+    tips: "Façade clipsable : le fichier téléchargé est déjà retourné, décor contre le plateau, sans support. Fais d'abord un essai rapide en une couleur pour régler le jeu sur ton dock. Pour les pointes qui dépassent, prends une image PNG à fond transparent et choisis « Suit l'image qui dépasse »." },
   autre: { name: "Autre objet", first: "demo",
     tips: "Imprime la pièce à plat, face décorée vers le haut. Dans Bambu Studio 2.9+, une fenêtre propose d'associer chaque couleur à un filament." },
 };
@@ -1321,18 +1507,15 @@ const OBJECTS = {
       return [{ outer: sh(0), T: p.t, rim: rimOf(sh, p), holes: p.vis ? [circlePts(-p.l / 2 + m, 0, 2.25, 36), circlePts(p.l / 2 - m, 0, 2.25, 36)] : [] }];
     } },
 
-  "dock2": { cat: "dock", name: "Façade clipsable pour dock Switch 2", file: "facade-dock-switch2", flip: true,
-    params: [PRM("dw", "Largeur du dock (mm)", 201, 150, 240, 0.5), PRM("h", "Hauteur de la façade (mm)", 115.5, 60, 140, 0.5), PRM("r", "Rayon des coins du haut (mm)", 32, 0, 50),
+  "dock2": { cat: "dock", name: "Façade clipsable pour dock Switch 2", file: "facade-dock-switch2", flip: true, dynamic: true,
+    params: [SEL("ext", "Contour du haut", 0, [[0, "Arrondi, comme le dock"], [1, "Suit l'image qui dépasse"]]), PRM("emax", "Dépassement maximum (mm)", 60, 5, 120),
+      PRM("dw", "Largeur du dock (mm)", 201, 150, 240, 0.5), PRM("h", "Hauteur de la façade (mm)", 115.5, 60, 140, 0.5), PRM("r", "Rayon des coins du haut (mm)", 32, 0, 50),
       PRM("t", "Épaisseur de la façade (mm)", 3.75, 2, 6, 0.25), PRM("ld", "Profondeur de la lèvre (mm)", 3.75, 2, 10, 0.25), PRM("lw", "Épaisseur de la lèvre (mm)", 2.5, 1.2, 4, 0.1),
       PRM("jeu", "Jeu de chaque côté (mm)", 0, -0.4, 1, 0.1)],
-    build: p => [{ raw: makeDockCover(p) }],
-    note: p => "La lèvre au dos enserre les côtés et le haut du dock, ouverte en bas : la façade s'emboîte par serrage, sans colle. Ouverture intérieure : " + (p.dw + 2 * p.jeu).toFixed(1).replace(".", ",") + " mm. Si elle force trop, monte le jeu à 0,1 ou 0,2 mm ; si elle glisse, descends-le.",
+    build: (p, ctx) => [{ raw: makeDockCover(p, ctx && ctx.opaque) }],
+    note: p => (p.ext ? "Le haut de la façade suit les parties opaques de l'image qui dépassent (PNG à fond transparent), jusqu'à " + p.emax + " mm au-dessus. Le contour se met à jour quand tu changes un réglage et à chaque génération. " : "") +
+      "La lèvre au dos enserre les côtés et le haut du dock, ouverte en bas : la façade s'emboîte par serrage, sans colle. Ouverture intérieure : " + (p.dw + 2 * p.jeu).toFixed(1).replace(".", ",") + " mm. Si elle force trop, monte le jeu à 0,1 ou 0,2 mm ; si elle glisse, descends-le.",
     readme: "Impression : le fichier est déjà retourné, face décorée contre le plateau (un plateau texturé donne un joli grain, comme une coque d'origine). Aucun support nécessaire.\r\nPose : présente la façade par le haut du dock et pousse-la jusqu'à ce que la lèvre enserre les côtés." },
-  "dock2-plat": { cat: "dock", name: "Façade à coller pour dock Switch 2", file: "facade-dock-switch2-a-coller",
-    params: [PRM("l", "Largeur (mm)", 199, 150, 230), PRM("h", "Hauteur (mm)", 108, 60, 130), PRM("t", "Épaisseur (mm)", 1.6, 1, 4, 0.2), PRM("r", "Rayon des angles (mm)", 8, 0, 30)],
-    build: p => [{ outer: filletPoly(rectPts(p.l, p.h), p.r), holes: [], T: p.t }],
-    note: () => "Cotes de départ d'après le dock officiel (201 × 115 × 51,2 mm, pieds compris), un peu en retrait des bords arrondis. Vérifie-les avec un réglet sur ton dock.",
-    readme: "Pose : dégraisse la face avant du dock à l'alcool isopropylique, colle de l'adhésif double face fin au dos de la façade, puis plaque-la en partant du centre." },
 };
 for (const [id, O] of Object.entries(OBJECTS)) O.id = id;
 
@@ -1366,7 +1549,7 @@ function renderObjBox(O) {
       let v = +inp.value; if (!isFinite(v)) v = f.def;
       if (f.min !== undefined) v = Math.max(f.min, Math.min(f.max, v));
       all[f.id] = v; inp.value = v;
-      updateObjNote(O); rebuildWorkspace();
+      updateObjNote(O); if (O.dynamic) S.keepRect = true; rebuildWorkspace();
     });
     wrap.appendChild(inp); box.appendChild(wrap);
   }
@@ -1396,6 +1579,29 @@ async function base0(id) { return base0Cache[id] || (base0Cache[id] = orientMesh
 function toFrame(p, x, y) { for (let i = 0; i < p.k; i++) { const t = x; x = -y; y = t; } return [x + p.t[0], y + p.t[1]]; }
 
 let rebuildSeq = 0;
+// taille réelle d'une pièce seule (le cadre de travail, lui, reste centré)
+function realSize(pieces, frame) {
+  if (pieces.length !== 1 || !pieces[0].obj) return frame;
+  const s = pieces[0].base.size; return pieces[0].k % 2 ? [s[1], s[0]] : [s[0], s[1]];
+}
+async function buildObjPieces(O, k) {
+  if (O.dynamic) await loadClipper();
+  const prm = objParams(O), key = JSON.stringify(prm), pieces = [];
+  const built = O.build(prm, O.dynamic ? { opaque: designOpaque(k) } : null);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  built.forEach((part, i) => {
+    const raw = part.raw ? weld(Float64Array.from(part.raw)) : makeSolid(part), base = orientMesh(raw, "+Z", 0);
+    // centre de la boîte englobante de la pièce, dans le repère de l'objet
+    let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
+    for (let j = 0; j < raw.pos.length; j += 3) { const x = raw.pos[j], y = raw.pos[j + 1]; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
+    let tx = (ax + bx) / 2, ty = (ay + by) / 2;
+    for (let r = 0; r < k; r++) { const t = tx; tx = -ty; ty = t; }
+    pieces.push({ id: "obj:" + O.id + "#" + i + "|" + key, name: built.length > 1 ? O.name + ", morceau " + (i + 1) + "/" + built.length : O.name, base, k, t: [tx, ty], spin: S.spin, obj: O, part: i });
+    const hw = (k % 2 ? base.size[1] : base.size[0]) / 2, hh = (k % 2 ? base.size[0] : base.size[1]) / 2;
+    x0 = Math.min(x0, tx - hw); x1 = Math.max(x1, tx + hw); y0 = Math.min(y0, ty - hh); y1 = Math.max(y1, ty + hh);
+  });
+  return { pieces, frame: [2 * Math.max(-x0, x1), 2 * Math.max(-y0, y1)] };
+}
 async function rebuildWorkspace() {
   const seq = ++rebuildSeq;
   const info = $("baseInfo");
@@ -1412,21 +1618,7 @@ async function rebuildWorkspace() {
     } else if (S.src.startsWith("obj:")) {
       const O = OBJECTS[S.src.slice(4)];
       if (!O) throw new Error("Objet inconnu.");
-      const prm = objParams(O), built = O.build(prm), key = JSON.stringify(prm), k = S.spin % 4;
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      built.forEach((part, i) => {
-        const raw = part.raw ? weld(Float64Array.from(part.raw)) : makeSolid(part), base = orientMesh(raw, "+Z", 0);
-        // centre de la boîte englobante de la pièce, dans le repère de l'objet
-        let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
-        for (let j = 0; j < raw.pos.length; j += 3) { const x = raw.pos[j], y = raw.pos[j + 1]; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
-        let tx = (ax + bx) / 2, ty = (ay + by) / 2;
-        for (let r = 0; r < k; r++) { const t = tx; tx = -ty; ty = t; }
-        const piece = { id: S.src + "#" + i + "|" + key, name: built.length > 1 ? O.name + ", morceau " + (i + 1) + "/" + built.length : O.name, base, k, t: [tx, ty], spin: S.spin, obj: O, part: i };
-        pieces.push(piece);
-        const hw = (k % 2 ? base.size[1] : base.size[0]) / 2, hh = (k % 2 ? base.size[0] : base.size[1]) / 2;
-        x0 = Math.min(x0, tx - hw); x1 = Math.max(x1, tx + hw); y0 = Math.min(y0, ty - hh); y1 = Math.max(y1, ty + hh);
-      });
-      frame = [2 * Math.max(-x0, x1), 2 * Math.max(-y0, y1)];
+      ({ pieces, frame } = await buildObjPieces(O, S.spin % 4));
     } else if (S.src === "demo") {
       const base = orientMesh(makeDemoPlate(+$("dL").value || 340, +$("dW").value || 190, +$("dT").value || 2.4, +$("dR").value || 0, +$("dC").value || 0, 4), "+Z", S.spin);
       pieces = [{ id: "demo", name: "Plaque de test", base, k: 0, t: [0, 0], spin: S.spin }]; frame = base.size.slice(0, 2);
@@ -1442,7 +1634,7 @@ async function rebuildWorkspace() {
     info.className = "msg" + (big ? "" : " ok");
     const objInfo = S.src.startsWith("obj:") ? OBJECTS[S.src.slice(4)].name + (pieces.length > 1 ? " (" + pieces.length + " morceaux à assembler)" : "") : null;
     info.innerHTML = "<b>" + (S.src.startsWith("side:") ? SIDE_NAMES[S.src.slice(5)] + " (2 coques)" : objInfo || pieces[0].name) + "</b>, " +
-      frame[0].toFixed(0) + " × " + frame[1].toFixed(0) + " mm" +
+      realSize(pieces, frame)[0].toFixed(0) + " × " + realSize(pieces, frame)[1].toFixed(0) + " mm" +
       (big ? '<div class="note warn">Plus grand que 256 mm : il faut une imprimante grand format ou découper la coque dans le slicer.</div>' : "");
   } catch (e) { if (seq !== rebuildSeq) return; S.pieces = []; info.className = "msg err"; info.textContent = e.message; }
   afterWorkspace();
@@ -1469,6 +1661,7 @@ function setConsoleUI(c) {
   if (typeof showConsoleModel === "function") showConsoleModel(c);
 }
 function selectSource(src, spin) {
+  if (src === "obj:dock2-plat") src = "obj:dock2";       // ancienne façade à coller, retirée
   S.src = src; setConsoleUI(consoleOf(src));
   document.querySelectorAll("#parts button").forEach(x => x.classList.toggle("on", x.dataset.v === src));
   // une coque seule s'affiche à l'endroit, comme sur la console debout
@@ -1861,7 +2054,7 @@ function draw2DNow() {
   };
   if (S.img) outline(S.rect.cx, S.rect.cy, S.rect.w, S.rect.h, S.rect.rot, S.sel === "img" ? "#6ea0ff" : "#6ea0ff55");
   for (const t of S.texts) if (t._m && S.sel === t.id) outline(t.cx, t.cy, t._m.wmm, t._m.hmm, t.rot, "#ffb547");
-  $("ov2d").textContent = (S.pieces.length > 1 ? (S.src.startsWith("obj:") ? "Plaque entière, " + S.pieces.length + " morceaux, " : "Côté entier, console debout, ") : "Vue de dessus, ") + fw.toFixed(0) + " × " + fh.toFixed(0) + " mm. " +
+  $("ov2d").textContent = (S.pieces.length > 1 ? (S.src.startsWith("obj:") ? "Plaque entière, " + S.pieces.length + " morceaux, " : "Côté entier, console debout, ") : "Vue de dessus, ") + realSize(S.pieces, [fw, fh])[0].toFixed(0) + " × " + realSize(S.pieces, [fw, fh])[1].toFixed(0) + " mm. " +
     (S.img || S.texts.length ? "Glisse pour déplacer, molette pour redimensionner." : "Ajoute une image pour commencer.");
 }
 // glisser / molette : texte touché en priorité, sinon l'image
@@ -2282,6 +2475,11 @@ $("gen").onclick = async () => {
   await tick();
   try {
     for (const t of S.texts) if (!t._m) await renderTextMask(t);
+    if (S.src.startsWith("obj:") && OBJECTS[S.src.slice(4)].dynamic && objParams(OBJECTS[S.src.slice(4)]).ext) {
+      $("genMsg").textContent = "Contour de la façade…"; await tick();
+      const r = await buildObjPieces(OBJECTS[S.src.slice(4)], S.spin % 4);
+      S.pieces = r.pieces; S.frame = r.frame; silBuilt = null; invalidateGeom(); draw2D(); show3DPieces();
+    }
     const L = +$("res").value, imgTest = imageBoundaryTest(), fm = filaments(), out = [], n = S.pieces.length;
     for (let i = 0; i < n; i++) {
       const p = S.pieces[i];
