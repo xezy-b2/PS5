@@ -215,6 +215,9 @@
   .excard:hover{border-color:var(--ink)}
   .excard b{font-size:13px} .excard small{font-size:11.5px;color:var(--muted);line-height:1.35}
   .exthumb{width:100%;height:auto;border-radius:6px;margin-bottom:6px;display:block}
+  .exthumb.obj{border-radius:6px;background:var(--stage)}
+  .exhead{grid-column:1/-1;margin:10px 0 -2px;font-size:13px;font-weight:700}
+  .exhead:first-child{margin-top:0}
   .av{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;overflow:hidden}
   .av:empty{background:var(--line2)}
   .av.big{width:42px;height:42px;font-size:18px}
@@ -500,7 +503,7 @@
 <div class="modal hidden" id="gallery" role="dialog" aria-modal="true" aria-labelledby="galleryTitle">
   <div class="sheet">
     <div class="sheethead"><h3 id="galleryTitle">Exemples</h3><button class="iconbtn2" id="galleryClose" aria-label="Fermer">✕</button></div>
-    <p class="hint" style="margin:0 0 14px">Des visuels prêts à l'emploi pour un côté entier de la console. Choisis-en un, puis modifie couleurs et textes à ta guise.</p>
+    <p class="hint" style="margin:0 0 14px">Des visuels prêts à l'emploi pour chaque objet. Choisis-en un, puis modifie couleurs, textes et dimensions à ta guise.</p>
     <div class="exgrid" id="galleryGrid"></div>
   </div>
 </div>
@@ -2771,25 +2774,30 @@ function noise2(seed) {
     return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf; };
   return (x, y) => v(x, y) * 0.6 + v(x * 2.1, y * 2.1) * 0.28 + v(x * 4.3, y * 4.3) * 0.12;
 }
+// Tous les exemples. cat : "console" (un côté entier de la PS5 choisie) ou une catégorie d'objet.
+// src / params : objet et réglages à charger ; place : { w, cy } en mm pour placer l'image ;
+// transparent : l'image garde son fond transparent (contour libre de la façade de dock).
+const EX_CATS = [["console", "Coques PS5"], ["sousverre", "Sous-verres"], ["porte-cle", "Porte-clés"], ["plaque", "Plaques et enseignes"], ["dock", "Façade de dock Switch 2"]];
+const star = (g, cx, cy, R, r, n, rot) => { g.beginPath(); for (let i = 0; i < 2 * n; i++) { const a = rot + i * Math.PI / n, q = i % 2 ? r : R; g.lineTo(cx + q * Math.sin(a), cy - q * Math.cos(a)); } g.closePath(); };
 const EXAMPLES = [
-  { name: "Racing", desc: "Deux bandes de course et un numéro", pal: ["#13161c", "#f2f2f2", "#ff5a1f"],
+  { cat: "console", name: "Racing", desc: "Deux bandes de course et un numéro", pal: ["#13161c", "#f2f2f2", "#ff5a1f"],
     texts: [{ text: "07", font: "Anton", size: 70, color: "#f2f2f2", fx: 0.28, fy: 0.62 }],
     draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
       const sw = w * 0.11, x = w * 0.55;
       g.fillStyle = P[2]; g.fillRect(x, 0, sw, h); g.fillStyle = P[1]; g.fillRect(x + sw * 1.25, 0, sw * 0.45, h); g.fillRect(x - sw * 0.7, 0, sw * 0.45, h); } },
-  { name: "Vagues", desc: "Ondes superposées en quatre teintes", pal: ["#0d3b4c", "#1f7a8c", "#7fc8c4", "#f4efe6"],
+  { cat: "console", name: "Vagues", desc: "Ondes superposées en quatre teintes", pal: ["#0d3b4c", "#1f7a8c", "#7fc8c4", "#f4efe6"],
     draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
       [[0.30, P[1]], [0.52, P[2]], [0.74, P[3]]].forEach(([fy, c], i) => {
         g.fillStyle = c; g.beginPath(); g.moveTo(0, h);
         for (let x = 0; x <= w; x += 4) g.lineTo(x, h * fy + Math.sin(x / w * Math.PI * (2 + i) + i) * h * 0.05 + Math.sin(x / w * Math.PI * 7 + i * 2) * h * 0.012);
         g.lineTo(w, h); g.closePath(); g.fill(); }); } },
-  { name: "Camouflage", desc: "Motif camouflage urbain", pal: ["#2b2f33", "#565d63", "#8a9196", "#c9ccce"],
+  { cat: "console", name: "Camouflage", desc: "Motif camouflage urbain", pal: ["#2b2f33", "#565d63", "#8a9196", "#c9ccce"],
     draw(g, w, h, P) { const n = noise2(7), m = noise2(19), id = g.createImageData(w, h), rgb = P.map(hexRGB);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const v = n(x / w * 4.5, y / w * 4.5), u = m(x / w * 6 + 3, y / w * 6), c = u > 0.62 ? 3 : v < 0.38 ? 0 : v < 0.52 ? 1 : 2;
         const o = (y * w + x) * 4; id.data[o] = rgb[c][0]; id.data[o + 1] = rgb[c][1]; id.data[o + 2] = rgb[c][2]; id.data[o + 3] = 255; }
       g.putImageData(id, 0, 0); } },
-  { name: "Coucher néon", desc: "Soleil rétro et grille en perspective", pal: ["#1a0b2e", "#ff3d81", "#ffb000", "#7a2cff"],
+  { cat: "console", name: "Coucher néon", desc: "Soleil rétro et grille en perspective", pal: ["#1a0b2e", "#ff3d81", "#ffb000", "#7a2cff"],
     draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
       const cx = w / 2, cy = h * 0.42, r = w * 0.36;
       for (let i = 0; i < 2; i++) { g.fillStyle = i ? P[1] : P[2]; g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
@@ -2798,12 +2806,101 @@ const EXAMPLES = [
       g.strokeStyle = P[3]; g.lineWidth = Math.max(2, w * 0.008); const hz = h * 0.66;
       for (let k = 0; k < 9; k++) { const y = hz + (h - hz) * Math.pow(k / 8, 1.8); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
       for (let k = -8; k <= 8; k++) { g.beginPath(); g.moveTo(cx + k * w * 0.02, hz); g.lineTo(cx + k * w * 0.16, h); g.stroke(); } } },
-  { name: "Damier", desc: "Damier en biais et liseré", pal: ["#f2f2f2", "#16181d", "#e8b923"],
+  { cat: "console", name: "Damier", desc: "Damier en biais et liseré", pal: ["#f2f2f2", "#16181d", "#e8b923"],
     texts: [{ text: "GG", font: "Orbitron", size: 40, color: "#e8b923", fx: 0.5, fy: 0.85 }],
     draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
       g.save(); g.translate(w / 2, h * 0.42); g.rotate(-0.22); const c = w * 0.11;
       for (let i = -10; i < 10; i++) for (let j = -3; j < 3; j++) if (((i + j) % 2 + 2) % 2 === 0) { g.fillStyle = P[1]; g.fillRect(i * c, j * c, c, c); }
       g.fillStyle = P[2]; g.fillRect(-w, 3.3 * c, 2 * w, c * 0.3); g.fillRect(-w, -3.6 * c, 2 * w, c * 0.3); g.restore(); } },
+
+  // ---- sous-verres ----
+  { cat: "sousverre", src: "obj:sv-rond", name: "Vinyle", desc: "Disque microsillon et étiquette", pal: ["#141414", "#3a3a3a", "#e63946", "#f1faee"],
+    texts: [{ text: "FACE A", font: "Anton", size: 6, color: "#f1faee", fx: 0.5, fy: 0.42 }],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2; g.strokeStyle = P[1]; g.lineWidth = w * 0.012;
+      for (let r = 0.22; r < 0.46; r += 0.035) { g.beginPath(); g.arc(cx, cy, w * r, 0, Math.PI * 2); g.stroke(); }
+      g.fillStyle = P[2]; g.beginPath(); g.arc(cx, cy, w * 0.18, 0, Math.PI * 2); g.fill();
+      g.fillStyle = P[3]; g.beginPath(); g.arc(cx, cy, w * 0.025, 0, Math.PI * 2); g.fill(); } },
+  { cat: "sousverre", src: "obj:sv-rond", name: "Agrume", desc: "Tranche d'orange bien juteuse", pal: ["#ee7f1b", "#fff3dc", "#ffb43a"],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2; g.fillStyle = P[1]; g.beginPath(); g.arc(cx, cy, w * 0.43, 0, Math.PI * 2); g.fill();
+      g.fillStyle = P[2];
+      for (let i = 0; i < 10; i++) { const a0 = i * Math.PI / 5 + 0.05, a1 = (i + 1) * Math.PI / 5 - 0.05;
+        g.beginPath(); g.moveTo(cx + Math.cos((a0 + a1) / 2) * w * 0.05, cy + Math.sin((a0 + a1) / 2) * w * 0.05); g.arc(cx, cy, w * 0.39, a0, a1); g.closePath(); g.fill(); } } },
+  { cat: "sousverre", src: "obj:sv-carre", name: "Azulejo", desc: "Carreau de faïence bleu", pal: ["#f4f1ea", "#1d4e89", "#5aa9e6"],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h); const cx = w / 2, cy = h / 2;
+      g.fillStyle = P[1]; for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { g.beginPath(); g.arc(x, y, w * 0.27, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = P[2]; for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { g.beginPath(); g.arc(x, y, w * 0.17, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = P[1]; star(g, cx, cy, w * 0.3, w * 0.16, 8, 0); g.fill();
+      g.fillStyle = P[2]; star(g, cx, cy, w * 0.17, w * 0.09, 8, Math.PI / 8); g.fill();
+      g.fillStyle = P[0]; g.beginPath(); g.arc(cx, cy, w * 0.05, 0, Math.PI * 2); g.fill(); } },
+  { cat: "sousverre", src: "obj:sv-hexa", name: "Nid d'abeille", desc: "Alvéoles de miel", pal: ["#3b2410", "#f5b301", "#ffd65c"],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h); const r = w * 0.085, dx = r * Math.sqrt(3);
+      for (let j = -1; j < h / (1.5 * r) + 1; j++) for (let i = -1; i < w / dx + 1; i++) {
+        const x = i * dx + (j % 2 ? dx / 2 : 0), y = j * 1.5 * r;
+        g.fillStyle = (i * 7 + j * 3) % 5 === 0 ? P[2] : P[1]; g.beginPath();
+        for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; g.lineTo(x + r * 0.86 * Math.cos(a), y + r * 0.86 * Math.sin(a)); }
+        g.closePath(); g.fill(); } } },
+
+  // ---- porte-clés ----
+  { cat: "porte-cle", src: "obj:pc-rond", name: "Étoile", desc: "Badge étoilé", pal: ["#1b2a4a", "#ffd23f", "#ffffff"],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
+      g.fillStyle = P[1]; star(g, w / 2, h * 0.55, w * 0.3, w * 0.13, 5, 0); g.fill();
+      g.fillStyle = P[2]; for (const [fx, fy] of [[0.25, 0.3], [0.78, 0.36], [0.2, 0.75], [0.8, 0.74]]) { star(g, w * fx, h * fy, w * 0.04, w * 0.016, 4, 0); g.fill(); } } },
+  { cat: "porte-cle", src: "obj:pc-etiquette", name: "Prénom", desc: "Étiquette à ton nom", pal: ["#ffffff", "#ff6b6b", "#2d3047"],
+    texts: [{ text: "LÉA", font: "Anton", size: 17, color: "#2d3047", fx: 0.53, fy: 0.5 }],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h); g.fillStyle = P[1]; g.fillRect(w * 0.84, 0, w * 0.16, h); g.fillRect(w * 0.79, 0, w * 0.025, h); } },
+  { cat: "porte-cle", src: "obj:pc-hexa", name: "Cœur pixel", desc: "Un cœur façon jeu rétro", pal: ["#2d2d2d", "#ff4d6d", "#ffffff"],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
+      const H = ["01100110", "11111111", "11111111", "11111111", "01111110", "00111100", "00011000"], c = w * 0.07, x0 = w / 2 - 4 * c, y0 = h * 0.6 - 3.5 * c;
+      H.forEach((row, j) => [...row].forEach((v, i) => { if (v === "1") { g.fillStyle = P[1]; g.fillRect(x0 + i * c, y0 + j * c, c + 0.5, c + 0.5); } }));
+      g.fillStyle = P[2]; g.fillRect(x0 + c, y0 + c, c, c); } },
+  { cat: "porte-cle", src: "obj:pc-ecusson", name: "Blason", desc: "Écusson de club", pal: ["#14213d", "#fca311", "#e5e5e5"],
+    texts: [{ text: "FC", font: "Orbitron", size: 13, color: "#e5e5e5", fx: 0.5, fy: 0.56 }],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h); g.fillStyle = P[1];
+      g.beginPath(); g.moveTo(0, h * 0.25); g.lineTo(w, h * 0.12); g.lineTo(w, h * 0.27); g.lineTo(0, h * 0.4); g.closePath(); g.fill();
+      g.fillRect(w * 0.2, h * 0.76, w * 0.6, h * 0.035); } },
+
+  // ---- plaques ----
+  { cat: "plaque", src: "obj:pl-rect", params: { l: 320, h: 110, r: 10 }, name: "Plaque de rue", desc: "Façon parisienne, en 2 morceaux", pal: ["#20509e", "#ffffff", "#1d7a4e"],
+    texts: [{ text: "RUE DES MAKERS", font: "Bebas Neue", size: 27, color: "#ffffff", fx: 0.5, fy: 0.47 }, { text: "IMPRIMÉ EN 3D", font: "Inter", size: 8, color: "#ffffff", fx: 0.5, fy: 0.74 }],
+    draw(g, w, h, P) { g.fillStyle = P[2]; g.fillRect(0, 0, w, h); const b = h * 0.08;
+      g.fillStyle = P[1]; g.fillRect(b, b, w - 2 * b, h - 2 * b); g.fillStyle = P[0]; const b2 = b + h * 0.035; g.fillRect(b2, b2, w - 2 * b2, h - 2 * b2); } },
+  { cat: "plaque", src: "obj:pl-rect", params: { l: 240, h: 110, r: 14 }, name: "Néon OPEN", desc: "Enseigne lumineuse", pal: ["#111018", "#ff2e88", "#29e6ff"],
+    texts: [{ text: "OPEN", font: "Orbitron", size: 40, color: "#ff2e88", fx: 0.5, fy: 0.52 }],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h); g.strokeStyle = P[2]; g.lineWidth = h * 0.035;
+      const m = h * 0.12, r = h * 0.12; g.beginPath(); g.roundRect(m, m, w - 2 * m, h - 2 * m, r); g.stroke(); } },
+  { cat: "plaque", src: "obj:pl-ovale", name: "Chez nous", desc: "Plaque de porte et feuillage", pal: ["#f6efe3", "#2f5d50", "#e07a5f"],
+    texts: [{ text: "Chez nous", font: "Permanent Marker", size: 24, color: "#2f5d50", fx: 0.5, fy: 0.5 }],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h);
+      for (const s of [-1, 1]) { const cx = w / 2 + s * w * 0.36;
+        g.strokeStyle = P[1]; g.lineWidth = w * 0.008; g.beginPath(); g.moveTo(cx, h * 0.78); g.quadraticCurveTo(cx - s * w * 0.04, h * 0.5, cx, h * 0.22); g.stroke();
+        for (let k = 0; k < 5; k++) { const y = h * (0.3 + k * 0.11), x = cx - s * w * 0.01 * Math.sin(k);
+          for (const d of [-1, 1]) { g.fillStyle = P[1]; g.beginPath(); g.ellipse(x + d * w * 0.03, y, w * 0.032, h * 0.03, d * 0.6, 0, Math.PI * 2); g.fill(); } }
+        g.fillStyle = P[2]; g.beginPath(); g.arc(cx, h * 0.2, w * 0.022, 0, Math.PI * 2); g.fill(); } } },
+
+  // ---- façade de dock ----
+  { cat: "dock", src: "obj:dock2", params: { ext: 1 }, transparent: true, aspect: 1.25, place: { w: 196, cy: 22 }, name: "Monstre à cornes", desc: "Cornes et crête qui dépassent", pal: ["#2eaaa0", "#16141f", "#f8c62c", "#ffffff", "#c8264a"],
+    draw(g, w, h, P) { const X = x => x * w / 1600, Y = y => y * h / 1000, poly = (pts, fill) => { g.beginPath(); pts.forEach(([x, y]) => g.lineTo(X(x), Y(y))); g.closePath(); g.fillStyle = fill; g.fill(); g.lineWidth = w * 0.009; g.lineJoin = "round"; g.strokeStyle = P[1]; g.stroke(); };
+      poly([[330, 520], [250, 130], [470, 420]], P[2]); poly([[1270, 520], [1350, 130], [1130, 420]], P[2]);
+      poly([[560, 420], [640, 170], [720, 400], [800, 90], [880, 400], [960, 170], [1040, 420]], P[2]);
+      poly([[240, 1000], [240, 560], [320, 440], [560, 380], [1040, 380], [1280, 440], [1360, 560], [1360, 1000]], P[0]);
+      for (const cx of [600, 1000]) { g.fillStyle = P[3]; g.beginPath(); g.ellipse(X(cx), Y(620), X(120), Y(100), 0, 0, Math.PI * 2); g.fill(); g.lineWidth = w * 0.007; g.stroke();
+        g.fillStyle = P[1]; g.beginPath(); g.ellipse(X(cx), Y(635), X(45), Y(55), 0, 0, Math.PI * 2); g.fill(); }
+      poly([[560, 800], [1040, 800], [960, 920], [640, 920]], P[4]);
+      for (const x of [680, 800, 920]) poly([[x - 40, 800], [x + 40, 800], [x, 860]], P[3]); } },
+  { cat: "dock", src: "obj:dock2", params: { ext: 1 }, transparent: true, aspect: 1.45, place: { w: 206, cy: 26 }, name: "Montagnes", desc: "Sommets enneigés au-dessus du dock", pal: ["#1f3a5f", "#ffffff", "#3f6e9e", "#f2a541"],
+    draw(g, w, h, P) { const hz = h * 0.3;
+      g.fillStyle = P[3]; g.beginPath(); g.arc(w * 0.78, hz + h * 0.1, w * 0.07, 0, Math.PI * 2); g.fill();
+      const peaks = [[0, 0.42], [0.12, 0.2], [0.24, 0.36], [0.4, 0.02], [0.55, 0.3], [0.66, 0.16], [0.82, 0.38], [0.92, 0.26], [1, 0.4]];
+      g.fillStyle = P[2]; g.beginPath(); g.moveTo(0, h); peaks.forEach(([x, y]) => g.lineTo(x * w, y * h + hz * 0.15)); g.lineTo(w, h); g.closePath(); g.fill();
+      g.fillStyle = P[1]; for (let i = 1; i < peaks.length - 1; i++) { const [x, y] = peaks[i]; if (y > 0.25) continue; const px = x * w, py = y * h + hz * 0.15, s = h * 0.09;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px + s * 0.8, py + s); g.lineTo(px + s * 0.25, py + s * 0.8); g.lineTo(px, py + s * 1.05); g.lineTo(px - s * 0.3, py + s * 0.75); g.lineTo(px - s * 0.8, py + s); g.closePath(); g.fill(); }
+      g.fillStyle = P[0]; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, h * 0.58 + Math.sin(x / w * 9) * h * 0.03 + Math.sin(x / w * 23) * h * 0.012); g.lineTo(w, h); g.closePath(); g.fill(); } },
+  { cat: "dock", src: "obj:dock2", params: { ext: 0 }, name: "Course", desc: "Bandes de course, façade arrondie", pal: ["#e10600", "#ffffff", "#15151e"],
+    texts: [{ text: "02", font: "Anton", size: 48, color: "#ffffff", fx: 0.2, fy: 0.55 }],
+    draw(g, w, h, P) { g.fillStyle = P[0]; g.fillRect(0, 0, w, h); g.fillStyle = P[2]; g.fillRect(w * 0.52, 0, w * 0.16, h);
+      g.fillStyle = P[1]; g.fillRect(w * 0.47, 0, w * 0.03, h); g.fillRect(w * 0.7, 0, w * 0.03, h); } },
 ];
 function drawExample(ex, w, h) {
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
@@ -2811,24 +2908,89 @@ function drawExample(ex, w, h) {
   // couleurs franches : chaque pixel prend la couleur de la palette la plus proche
   const id = g.getImageData(0, 0, w, h), d = id.data, P = ex.pal.map(hexRGB);
   for (let i = 0; i < d.length; i += 4) {
+    if (ex.transparent && d[i + 3] < 128) { d[i + 3] = 0; continue; }
     let best = 0, bd = Infinity;
     for (let c = 0; c < P.length; c++) { const e = (d[i] - P[c][0]) ** 2 + (d[i + 1] - P[c][1]) ** 2 + (d[i + 2] - P[c][2]) ** 2; if (e < bd) { bd = e; best = c; } }
     d[i] = P[best][0]; d[i + 1] = P[best][1]; d[i + 2] = P[best][2]; d[i + 3] = 255;
   }
   g.putImageData(id, 0, 0); return cv;
 }
-function openGallery() {
+// réglages complets d'un exemple d'objet (valeurs par défaut + celles de l'exemple)
+function exParams(ex) {
+  const O = OBJECTS[ex.src.slice(4)], p = {};
+  for (const f of O.params) p[f.id] = f.def;
+  return Object.assign(p, ex.params || {});
+}
+// contour de l'objet d'un exemple, en mm (pour la vignette)
+function exOutline(ex) {
+  const O = OBJECTS[ex.src.slice(4)], p = exParams(ex);
+  if (O.id === "dock2") {
+    const W = p.dw + 2 * p.jeu + 2 * p.lw, H = p.h, R = p.r;
+    const o = [[-W / 2, -H / 2], [W / 2, -H / 2]];
+    for (const [cx, a0] of [[W / 2 - R, 0], [-W / 2 + R, Math.PI / 2]]) for (let i = 0; i <= 16; i++) { const a = a0 + i / 16 * Math.PI / 2; o.push([cx + R * Math.cos(a), H / 2 - R + R * Math.sin(a)]); }
+    return [{ outer: o, holes: [] }];
+  }
+  return O.build(p).map(part => ({ outer: part.outer, holes: part.holes || [] }));
+}
+// taille de l'image d'un exemple (proportions de l'objet, ou les siennes pour un contour libre)
+function exFrame(ex) {
+  if (ex.cat === "console") return SIDE_LAYOUT.logo.size;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const o of exOutline(ex)) for (const [x, y] of o.outer) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return [x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2];
+}
+function exThumb(ex, tw, th) {
+  const cv = document.createElement("canvas"); cv.width = tw; cv.height = th;
+  if (ex.cat === "console") {
+    const fr = SIDE_LAYOUT.logo.size, h = Math.round(tw * fr[1] / fr[0]), img = drawExample(ex, tw, h), g = cv.getContext("2d"), s = tw / fr[0];
+    cv.height = h; g.drawImage(img, 0, 0);
+    for (const t of ex.texts || []) { const f = FONTS.find(q => q.n === t.font) || FONTS[0]; g.font = f.w + " " + (t.size * s) + 'px "' + f.n + '", sans-serif'; g.fillStyle = t.color; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t.text, t.fx * tw, t.fy * h); }
+    return cv;
+  }
+  const g = cv.getContext("2d"), outl = exOutline(ex), [fw, fh, fcx, fcy] = exFrame(ex);
+  // place l'image comme au chargement (en mm), puis tout passe à l'échelle de la vignette
+  const iw = ex.place ? ex.place.w : fw, ih = ex.place ? iw / ex.aspect : fh, icx = ex.place ? 0 : fcx, icy = ex.place ? ex.place.cy : fcy;
+  const bx0 = Math.min(fcx - fw / 2, icx - iw / 2), bx1 = Math.max(fcx + fw / 2, icx + iw / 2);
+  const by0 = Math.min(fcy - fh / 2, ex.transparent ? icy - ih / 2 : fcy - fh / 2), by1 = Math.max(fcy + fh / 2, ex.transparent ? icy + ih / 2 : fcy + fh / 2);
+  const s = Math.min((tw - 8) / (bx1 - bx0), (th - 8) / (by1 - by0)), ox = tw / 2 - s * (bx0 + bx1) / 2, oy = th / 2 + s * (by0 + by1) / 2;
+  const X = x => ox + x * s, Y = y => oy - y * s;
+  const path = () => { g.beginPath(); for (const o of outl) { for (const L of [o.outer, ...o.holes]) { L.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.closePath(); } } };
+  const img = drawExample(ex, Math.round(iw * s * 2), Math.round(ih * s * 2));
+  g.save(); path(); g.fillStyle = ex.pal[0]; g.fill("evenodd"); g.clip("evenodd");
+  g.drawImage(img, X(icx - iw / 2), Y(icy + ih / 2), iw * s, ih * s); g.restore();
+  if (ex.transparent) {         // contour libre : ce qui dépasse en haut de la façade reste visible
+    g.save(); g.beginPath(); g.rect(0, 0, tw, Y(fcy + fh / 2 - (exParams(ex).r || 0))); g.clip();
+    g.drawImage(img, X(icx - iw / 2), Y(icy + ih / 2), iw * s, ih * s); g.restore();
+  }
+  // textes de l'exemple
+  const [tfw, tfh, tcx, tcy] = exFrame(ex);
+  for (const t of ex.texts || []) {
+    const f = FONTS.find(q => q.n === t.font) || FONTS[0];
+    g.font = f.w + " " + (t.size * s) + 'px "' + f.n + '", sans-serif'; g.fillStyle = t.color; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(t.text, X(tcx + (t.fx - 0.5) * tfw), Y(tcy + (0.5 - t.fy) * tfh));
+  }
+  // bord de la pièce (morceaux séparés pour la plaque découpée)
+  g.save(); path(); g.lineWidth = 1; g.strokeStyle = "rgba(0,0,0,.25)"; g.stroke(); g.restore();
+  return cv;
+}
+async function openGallery() {
   const grid = $("galleryGrid");
-  if (!grid.childElementCount) {
-    const fr = SIDE_LAYOUT.logo.size, tw = 120, th = Math.round(tw * fr[1] / fr[0]);
-    EXAMPLES.forEach((ex, i) => {
+  try { await Promise.race([Promise.all(FONTS.map(f => document.fonts.load(f.w + ' 40px "' + f.n + '"', "AÉ07"))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { }
+  grid.innerHTML = "";
+  const cur = CONSOLES[S.console] ? "console" : S.console;
+  const order = EX_CATS.slice().sort((a, b) => (b[0] === cur) - (a[0] === cur));
+  for (const [cat, title] of order) {
+    const list = EXAMPLES.map((ex, i) => [ex, i]).filter(([ex]) => ex.cat === cat);
+    if (!list.length) continue;
+    const hd = document.createElement("h4"); hd.className = "exhead"; hd.textContent = title + (cat === cur ? " (objet actuel)" : ""); grid.appendChild(hd);
+    for (const [ex, i] of list) {
       const b = document.createElement("button"); b.className = "excard";
-      const th0 = drawExample(ex, tw, th); th0.className = "exthumb";
+      const th0 = exThumb(ex, 240, 180); th0.className = "exthumb" + (ex.cat === "console" ? "" : " obj");
       b.appendChild(th0);
       b.insertAdjacentHTML("beforeend", "<b>" + ex.name + "</b><small>" + ex.desc + "</small>");
       b.onclick = () => loadExample(i);
       grid.appendChild(b);
-    });
+    }
   }
   $("gallery").classList.remove("hidden"); $("gallery").querySelector(".excard").focus();
 }
@@ -2841,18 +3003,29 @@ async function loadExample(i) {
   const ex = EXAMPLES[i]; closeGallery();
   H.restoring = true;
   try {
-    if (S.src !== "side:logo") await selectSource("side:logo");
-    const fr = SIDE_LAYOUT.logo.size, w = 600, h = Math.round(w * fr[1] / fr[0]);
-    S.texts = []; S.sel = "img";
+    let src;
+    if (ex.cat === "console") src = "side:" + CONSOLES[CONSOLES[S.console] ? S.console : "slim"].sides[0];
+    else { src = ex.src; S.objParams[ex.src.slice(4)] = exParams(ex); }
+    S.img = null; S.texts = []; S.sel = "img";
+    if (S.src !== src) await selectSource(src);
+    else { if (src.startsWith("obj:")) renderObjBox(OBJECTS[src.slice(4)]); await rebuildWorkspace(); }
+    const fr = S.frame, w = 600;
+    const h = ex.cat === "console" ? Math.round(w * fr[1] / fr[0]) : ex.aspect ? Math.round(w / ex.aspect) : Math.round(w * exFrame(ex)[1] / exFrame(ex)[0]);
     $("k").value = ex.pal.length; $("kVal").textContent = ex.pal.length; $("smooth").checked = false;
     S.baseColor = ex.pal[0]; tint = null;
     setImage(drawExample(ex, w, h), "Exemple : " + ex.name);
+    if (ex.place) setRect({ cx: 0, cy: ex.place.cy, w: ex.place.w });
+    else if (ex.cat !== "console") { const f = exFrame(ex); setRect({ cx: f[2], cy: f[3], w: f[0] }); }
     S.slots.forEach(sl => { sl.merge = sl.color.toLowerCase() === ex.pal[0].toLowerCase(); });
+    const [tfw, tfh, tcx, tcy] = ex.cat === "console" ? [fr[0], fr[1], 0, 0] : exFrame(ex);
     for (const t0 of ex.texts || []) {
-      const t = { id: "t" + (++textSeq), text: t0.text, font: t0.font, size: t0.size, color: t0.color, cx: (t0.fx - 0.5) * fr[0], cy: (0.5 - t0.fy) * fr[1], rot: 0 };
+      const t = { id: "t" + (++textSeq), text: t0.text, font: t0.font, size: t0.size, color: t0.color, cx: tcx + (t0.fx - 0.5) * tfw, cy: tcy + (0.5 - t0.fy) * tfh, rot: 0 };
       S.texts.push(t); await renderTextMask(t);
     }
-    renderSlots(); renderTexts(true); buildQuantCanvas(); draw2D(); invalidateGeom(); updateUI();
+    renderSlots(); renderTexts(true); buildQuantCanvas();
+    // façade à contour libre : le contour suit l'image qu'on vient de poser
+    if (src.startsWith("obj:") && OBJECTS[src.slice(4)].dynamic) { S.keepRect = true; await rebuildWorkspace(); }
+    draw2D(); invalidateGeom(); updateUI();
   } finally { H.restoring = false; }
   markChange(); toast("Exemple « " + ex.name + " » chargé. Modifie-le ou génère-le directement.");
 }
