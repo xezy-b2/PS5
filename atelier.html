@@ -469,6 +469,8 @@
       <div class="field"><span>Logiciel d'impression</span>
         <select id="mode"><option value="bambu" selected>Bambu Studio 2.9+</option><option value="prusa">Orca, Prusa, Bambu &lt; 2.9</option></select></div>
     </div>
+    <div class="row" style="margin-top:10px"><label for="cleanFine">Corriger les détails trop fins pour la buse</label><input type="checkbox" id="cleanFine" checked></div>
+    <p class="hint" style="margin-top:2px">Épaissit les traits plus fins qu'un passage de buse (0,5 mm, ou 1,25 × la finesse) et retire les petites taches, pour éviter les pointillés et les grains. Décoche pour garder le motif exact.</p>
     <div class="filaments" id="fils"></div>
     <div id="amsNote"></div>
     <div class="msg" id="genMsg"></div>
@@ -2530,10 +2532,22 @@ function invalidateGeom() {
   updateUI(); markChange();
 }
 $("res").onchange = invalidateGeom;
+try { if (localStorage.getItem("atelier-nettoyage") === "0") $("cleanFine").checked = false; } catch (e) { }
+$("cleanFine").onchange = () => { try { localStorage.setItem("atelier-nettoyage", $("cleanFine").checked ? "1" : "0"); } catch (e) { } if (S.gen) { S.genKey = ""; } invalidateGeom(); };
 $("mode").onchange = () => markChange();
 function repaintIfPossible() {
   if (S.gen && S.genKey === geomKey()) {
     const fm = filaments();
+    if (S.gen.clean) {          // motif corrigé : on le recalcule avec les nouvelles couleurs
+      const gen = S.gen;
+      buildCleanDesign(fm, gen.L).then(c => {
+        if (S.gen !== gen) return;
+        gen.clean = c;
+        gen.pieces.forEach((g, i) => { g.ext = paintMeshFn(g.mesh, makeSampler(g.piece, fm, c)); if (group3D && group3D.children[i]) group3D.children[i].userData.ext = g.ext; storeResult(g, fm); });
+        recolor3D();
+      });
+      return;
+    }
     S.gen.pieces.forEach((g, i) => { g.ext = paintMeshFn(g.mesh, makeSampler(g.piece, fm)); if (group3D && group3D.children[i]) group3D.children[i].userData.ext = g.ext; storeResult(g, fm); });
     recolor3D();
   } else invalidateGeom();
@@ -2567,7 +2581,8 @@ function imageBoundaryTest() {
     return ii[y1 * W1 + x1] - ii[y0 * W1 + x1] - ii[y1 * W1 + x0] + ii[y0 * W1 + x0] > 0;
   };
 }
-function makeNeedSplit(piece, imgTest, L) {
+function makeNeedSplit(piece, imgTest, L, clean) {
+  if (clean) return (ax, ay, bx, by, cx, cy) => clean.test(toFrame(piece, ax, ay), toFrame(piece, bx, by), toFrame(piece, cx, cy));
   const boxes = S.texts.filter(t => t._m).map(t => { const b = textBox(t); return [b[0] - L, b[1] - L, b[2] + L, b[3] + L]; });
   return (ax, ay, bx, by, cx, cy) => {
     const A = toFrame(piece, ax, ay), B = toFrame(piece, bx, by), C = toFrame(piece, cx, cy);
@@ -2576,7 +2591,111 @@ function makeNeedSplit(piece, imgTest, L) {
     return imgTest ? imgTest(A, B, C) : false;
   };
 }
-function makeSampler(piece, fm) {
+// =====================================================================================
+// Correction automatique des détails trop fins pour la buse
+// Le motif (image + textes, couleurs de filament finales) est rastérisé dans le cadre ;
+// chaque trait de couleur plus fin que la largeur minimale est épaissi, puis les taches
+// plus petites qu'un point de buse sont fondues dans la couleur qui les entoure.
+// =====================================================================================
+function chamferDT(target, w, h, out) {          // distance (×3 par pixel) au plus proche pixel cible
+  const INF = 1 << 29;
+  for (let i = 0; i < w * h; i++) out[i] = target[i] ? 0 : INF;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; let d = out[i]; if (!d) continue;
+    if (x > 0) d = Math.min(d, out[i - 1] + 3);
+    if (y > 0) { d = Math.min(d, out[i - w] + 3); if (x > 0) d = Math.min(d, out[i - w - 1] + 4); if (x < w - 1) d = Math.min(d, out[i - w + 1] + 4); }
+    out[i] = d;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const i = y * w + x; let d = out[i]; if (!d) continue;
+    if (x < w - 1) d = Math.min(d, out[i + 1] + 3);
+    if (y < h - 1) { d = Math.min(d, out[i + w] + 3); if (x < w - 1) d = Math.min(d, out[i + w + 1] + 4); if (x > 0) d = Math.min(d, out[i + w - 1] + 4); }
+    out[i] = d;
+  }
+}
+// couleur de filament du motif en un point du cadre (1 = couleur de fond)
+function designExtAt(qx, qy, fm, r, cs, sn) {
+  for (let i = S.texts.length - 1; i >= 0; i--) if (inText(S.texts[i], qx, qy)) return fm.textExt[i] || 1;
+  if (!(S.img && S.labels)) return 1;
+  const dx = qx - r.cx, dy = qy - r.cy, u = (cs * dx + sn * dy) / r.w + 0.5, v = 0.5 - (-sn * dx + cs * dy) / r.h;
+  if (u < 0 || u >= 1 || v < 0 || v >= 1) return 1;
+  const l = S.labels[Math.floor(v * S.img.h) * S.img.w + Math.floor(u * S.img.w)];
+  return l >= 0 ? (fm.slotExt[l] || 1) : 1;
+}
+async function buildCleanDesign(fm, L, onMsg) {
+  const minW = Math.max(0.5, 1.25 * L), fw = S.frame[0], fh = S.frame[1];
+  let px = minW / 4;
+  while ((fw / px) * (fh / px) > 12e6) px *= 1.25;
+  const w = Math.ceil(fw / px), h = Math.ceil(fh / px), n = w * h, x0 = -fw / 2, y1 = fh / 2;
+  const r = S.rect || HUGE, cs = Math.cos(r.rot), sn = Math.sin(r.rot);
+  const src = new Uint8Array(n);
+  for (let y = 0; y < h; y++) {
+    const qy = y1 - (y + 0.5) * px;
+    for (let x = 0; x < w; x++) src[y * w + x] = designExtAt(x0 + (x + 0.5) * px, qy, fm, r, cs, sn);
+    if (y % 400 === 0) await tick();
+  }
+  const out = src.slice(), rad = (minW / 2) / px * 3, grow = rad;   // en unités du chamfrein (3 par pixel)
+  const area = new Map(); for (let i = 0; i < n; i++) area.set(src[i], (area.get(src[i]) || 0) + 1);
+  // toutes les couleurs sauf la plus étendue (le fond du motif), de la plus grande à la plus petite
+  const colors = [...area.keys()].sort((a, b) => area.get(b) - area.get(a)).slice(1);
+  const m = new Uint8Array(n), d = new Int32Array(n);
+  let thickened = 0;
+  for (const c of colors) {
+    onMsg && onMsg("traits fins…"); await tick();
+    for (let i = 0; i < n; i++) m[i] = src[i] === c ? 0 : 1;   // cible = hors de la couleur
+    chamferDT(m, w, h, d);
+    for (let i = 0; i < n; i++) m[i] = d[i] > rad ? 1 : 0;      // cœur épais (érosion)
+    chamferDT(m, w, h, d);
+    let any = false;
+    for (let i = 0; i < n; i++) { const thin = src[i] === c && d[i] > rad; m[i] = thin ? 1 : 0; if (thin) any = true; }
+    if (!any) continue;
+    chamferDT(m, w, h, d);
+    for (let i = 0; i < n; i++) if (d[i] <= grow && out[i] !== c) { out[i] = c; thickened++; }
+  }
+  // taches trop petites : fondues dans la couleur voisine la plus présente
+  onMsg && onMsg("petites taches…"); await tick();
+  const minArea = Math.max(4, Math.round((minW * minW) / (px * px))), seen = new Uint8Array(n), stack = new Int32Array(n), comp = [];
+  let removed = 0;
+  for (let s = 0; s < n; s++) {
+    if (seen[s]) continue;
+    const c = out[s]; let sp = 0, k = 0; stack[sp++] = s; seen[s] = 1; comp.length = 0;
+    const nb = new Map();
+    while (sp) {
+      const i = stack[--sp], x = i % w; comp.push(i); k++;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j < 0 || j >= n) continue;
+        if (out[j] === c) { if (!seen[j]) { seen[j] = 1; stack[sp++] = j; } }
+        else nb.set(out[j], (nb.get(out[j]) || 0) + 1);
+      }
+    }
+    if (k < minArea && nb.size) {
+      let best = c, bc = -1; for (const [l, q] of nb) if (q > bc) { bc = q; best = l; }
+      for (const i of comp) out[i] = best;
+      removed++;
+    }
+  }
+  // limites de couleurs, pour affiner le maillage là où il faut
+  const W1 = w + 1, ii = new Uint32Array(W1 * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, l = out[i];
+      row += ((x + 1 < w && out[i + 1] !== l) || (y + 1 < h && out[i + w] !== l)) ? 1 : 0;
+      ii[(y + 1) * W1 + x + 1] = ii[y * W1 + x + 1] + row;
+    }
+  }
+  const at = (qx, qy) => { const x = Math.floor((qx - x0) / px), y = Math.floor((y1 - qy) / px); return x < 0 || y < 0 || x >= w || y >= h ? 1 : out[y * w + x]; };
+  const test = (A, B, C) => {
+    const xa = Math.floor((Math.min(A[0], B[0], C[0]) - x0) / px) - 1, xb = Math.ceil((Math.max(A[0], B[0], C[0]) - x0) / px) + 1;
+    const ya = Math.floor((y1 - Math.max(A[1], B[1], C[1])) / px) - 1, yb = Math.ceil((y1 - Math.min(A[1], B[1], C[1])) / px) + 1;
+    const X0 = Math.max(0, xa), X1 = Math.min(w, xb), Y0 = Math.max(0, ya), Y1 = Math.min(h, yb);
+    if (X1 <= X0 || Y1 <= Y0) return false;
+    return ii[Y1 * W1 + X1] - ii[Y0 * W1 + X1] - ii[Y1 * W1 + X0] + ii[Y0 * W1 + X0] > 0;
+  };
+  return { at, test, thickened: Math.round(thickened * px * px), removed, minW };
+}
+function makeSampler(piece, fm, clean) {
+  if (clean) return (x, y) => { const [qx, qy] = toFrame(piece, x, y), e = clean.at(qx, qy); return e > 1 ? e : 0; };
   const r = S.rect, cs = Math.cos(r.rot), sn = Math.sin(r.rot), img = S.img && S.labels;
   return (x, y) => {
     const [qx, qy] = toFrame(piece, x, y);
@@ -2611,17 +2730,21 @@ $("gen").onclick = async () => {
       S.pieces = r.pieces; S.frame = r.frame; silBuilt = null; invalidateGeom(); draw2D(); show3DPieces();
     }
     const L = +$("res").value, imgTest = imageBoundaryTest(), fm = filaments(), out = [], n = S.pieces.length;
+    let clean = null;
+    if ($("cleanFine").checked && (S.img || S.texts.length)) {
+      clean = await buildCleanDesign(fm, L, m => { $("genMsg").textContent = "Correction des détails : " + m; });
+    }
     for (let i = 0; i < n; i++) {
       const p = S.pieces[i];
       const mesh = await refineMesh(p.base, HUGE, L, async (pass, nt) => {
         bar.style.width = Math.min(95, 5 + 90 * (i + Math.min(1, (pass + 1) / 12)) / n) + "%";
         $("genMsg").textContent = (n > 1 ? (p.obj ? "Morceau " : "Coque ") + (i + 1) + "/" + n + " · " : "") + "découpe… " + Math.round(nt / 1000).toLocaleString("fr-FR") + " k triangles";
         await tick();
-      }, 4e6, makeNeedSplit(p, imgTest, L));
-      const g = { piece: p, mesh, ext: paintMeshFn(mesh, makeSampler(p, fm)) };
+      }, 4e6, makeNeedSplit(p, imgTest, L, clean));
+      const g = { piece: p, mesh, ext: paintMeshFn(mesh, makeSampler(p, fm, clean)) };
       out.push(g); storeResult(g, fm);
     }
-    S.gen = { pieces: out }; S.genKey = geomKey();
+    S.gen = { pieces: out, clean, L }; S.genKey = geomKey();
 
     bar.style.width = "100%";
     show3DPieces();
@@ -2629,6 +2752,7 @@ $("gen").onclick = async () => {
     $("stale").style.display = "none";
     $("genMsg").className = "msg ok";
     $("genMsg").textContent = "Prêt ! " + out.reduce((a, g) => a + g.mesh.tri.length / 3, 0).toLocaleString("fr-FR") + " triangles" + (n > 1 ? " sur " + n + (S.src.startsWith("obj:") ? " morceaux." : " coques.") : ".");
+    if (clean && (clean.thickened || clean.removed)) $("genMsg").textContent += " Détails corrigés pour la buse (largeur mini " + clean.minW.toFixed(2).replace(".", ",") + " mm) : " + (clean.thickened ? clean.thickened.toLocaleString("fr-FR") + " mm² de traits épaissis" : "") + (clean.thickened && clean.removed ? ", " : "") + (clean.removed ? clean.removed.toLocaleString("fr-FR") + " petites taches retirées" : "") + ".";
   } catch (e) { $("genMsg").className = "msg err"; $("genMsg").textContent = e.message; }
   S.busy = false; invalidateGeom(); setTimeout(() => { prog.style.display = "none"; }, 600);
 };
