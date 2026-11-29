@@ -1426,11 +1426,43 @@ function makeDockCover(p, opaque) {
   cap(ccw(Uf), [], 0, false); wallLoop(ccw(Uf), 0, L);
   return out;
 }
+// fond uni d'une image sans transparence (JPEG, PNG sur fond blanc…) : la couleur qui
+// domine le bord de l'image, et seulement la zone reliée au bord (les blancs des yeux restent)
+let bgCache = { labels: null, mask: null };
+function imageBackground() {
+  if (bgCache.labels === S.labels) return bgCache.mask;
+  const w = S.img.w, h = S.img.h, lab = S.labels;
+  let transp = 0, n = 0;
+  for (let i = 0; i < lab.length; i += 7) { n++; if (lab[i] < 0) transp++; }
+  let mask = null;
+  if (transp / n < 0.01) {
+    const cnt = new Map(), border = [];
+    for (let x = 0; x < w; x++) border.push(x, (h - 1) * w + x);
+    for (let y = 1; y < h - 1; y++) border.push(y * w, y * w + w - 1);
+    for (const i of border) cnt.set(lab[i], (cnt.get(lab[i]) || 0) + 1);
+    let m = -1, best = 0;
+    for (const [l, c] of cnt) if (c > best) { best = c; m = l; }
+    if (m >= 0 && best >= border.length * 0.5) {
+      mask = new Uint8Array(w * h);
+      const st = [];
+      for (const i of border) if (lab[i] === m && !mask[i]) { mask[i] = 1; st.push(i); }
+      while (st.length) {
+        const i = st.pop(), x = i % w, y = (i - x) / w;
+        if (x > 0 && !mask[i - 1] && lab[i - 1] === m) { mask[i - 1] = 1; st.push(i - 1); }
+        if (x < w - 1 && !mask[i + 1] && lab[i + 1] === m) { mask[i + 1] = 1; st.push(i + 1); }
+        if (y > 0 && !mask[i - w] && lab[i - w] === m) { mask[i - w] = 1; st.push(i - w); }
+        if (y < h - 1 && !mask[i + w] && lab[i + w] === m) { mask[i + w] = 1; st.push(i + w); }
+      }
+    }
+  }
+  bgCache = { labels: lab, mask };
+  return mask;
+}
 // motif (image + textes) vu dans le repère de la pièce : vrai là où il est opaque
 function designOpaque(k) {
   const img = S.img && S.labels, texts = S.texts.filter(t => t._m);
   if (!img && !texts.length) return null;
-  const r = S.rect, cs = Math.cos(r.rot), sn = Math.sin(r.rot);
+  const r = S.rect, cs = Math.cos(r.rot), sn = Math.sin(r.rot), bg = img ? imageBackground() : null;
   return (x, y) => {
     let qx = x, qy = y;
     for (let i = 0; i < k; i++) { const t = qx; qx = -qy; qy = t; }
@@ -1438,7 +1470,8 @@ function designOpaque(k) {
     if (!img) return false;
     const dx = qx - r.cx, dy = qy - r.cy, u = (cs * dx + sn * dy) / r.w + 0.5, v = 0.5 - (-sn * dx + cs * dy) / r.h;
     if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
-    return S.labels[Math.floor(v * S.img.h) * S.img.w + Math.floor(u * S.img.w)] >= 0;
+    const i = Math.floor(v * S.img.h) * S.img.w + Math.floor(u * S.img.w);
+    return S.labels[i] >= 0 && !(bg && bg[i]);
   };
 }
 // retourne la pièce (180° autour de X) pour l'imprimer face décorée sur le plateau
@@ -1513,7 +1546,7 @@ const OBJECTS = {
       PRM("t", "Épaisseur de la façade (mm)", 3.75, 2, 6, 0.25), PRM("ld", "Profondeur de la lèvre (mm)", 3.75, 2, 10, 0.25), PRM("lw", "Épaisseur de la lèvre (mm)", 2.5, 1.2, 4, 0.1),
       PRM("jeu", "Jeu de chaque côté (mm)", 0, -0.4, 1, 0.1)],
     build: (p, ctx) => [{ raw: makeDockCover(p, ctx && ctx.opaque) }],
-    note: p => (p.ext ? "Le haut de la façade suit les parties opaques de l'image qui dépassent (PNG à fond transparent), jusqu'à " + p.emax + " mm au-dessus. Le contour se met à jour quand tu changes un réglage et à chaque génération. " : "") +
+    note: p => (p.ext ? "Le haut de la façade suit le dessin qui dépasse, jusqu'à " + p.emax + " mm au-dessus. Le fond transparent, ou le fond uni d'une image (blanc d'un JPEG par exemple), est ignoré. Le contour se met à jour à chaque génération. " : "") +
       "La lèvre au dos enserre les côtés et le haut du dock, ouverte en bas : la façade s'emboîte par serrage, sans colle. Ouverture intérieure : " + (p.dw + 2 * p.jeu).toFixed(1).replace(".", ",") + " mm. Si elle force trop, monte le jeu à 0,1 ou 0,2 mm ; si elle glisse, descends-le.",
     readme: "Impression : le fichier est déjà retourné, face décorée contre le plateau (un plateau texturé donne un joli grain, comme une coque d'origine). Aucun support nécessaire.\r\nPose : présente la façade par le haut du dock et pousse-la jusqu'à ce que la lèvre enserre les côtés." },
 };
