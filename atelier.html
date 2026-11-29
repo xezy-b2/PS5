@@ -176,6 +176,8 @@
   canvas{display:block;width:100%;height:100%}
   #c2d{cursor:grab;touch-action:none}
   #c2d.drag{cursor:grabbing}
+  .overlay.warn{color:#ff6b6b;border-color:#ff6b6b}
+  #plateBtn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .overlay{position:absolute;left:16px;bottom:16px;max-width:calc(100% - 32px);background:var(--pill);border:1px solid var(--pill-line);border-radius:8px;padding:7px 11px;font-size:12px;color:var(--stage-ink);backdrop-filter:blur(8px)}
   .badge{position:absolute;right:16px;top:16px;background:#F4C46B;color:#3a2700;font-weight:650;font-size:12px;border-radius:8px;padding:6px 11px;display:none}
   .conswitch{position:absolute;left:16px;top:16px;display:flex;gap:2px;background:var(--pill);border:1px solid var(--pill-line);border-radius:9px;padding:3px;backdrop-filter:blur(8px);z-index:2}
@@ -489,7 +491,8 @@
   <div class="view" id="v3d">
     <canvas id="c3d"></canvas>
     <div class="badge" id="stale">Réglages modifiés : génère à nouveau la 3D</div>
-    <div class="overlay">Glisser pour tourner, molette pour zoomer, clic droit pour déplacer</div>
+    <div class="conbar" style="left:16px;right:auto"><button class="btn" id="plateBtn" aria-pressed="false" title="Poser chaque pièce sur le plateau de la Bambu Lab P2S (256 × 256 mm)">Plateau P2S</button></div>
+    <div class="overlay" id="ov3d">Glisser pour tourner, molette pour zoomer, clic droit pour déplacer</div>
   </div>
   <div class="view" id="vcon">
     <canvas id="ccon"></canvas>
@@ -2182,10 +2185,64 @@ function show3DPieces() {
     o.rotation.z = p.k * Math.PI / 2; o.position.set(p.t[0] + (p.k % 2 ? 0 : gap), p.t[1] + (p.k % 2 ? gap : 0), 0);
     group3D.add(o);
   });
+  if (S.showPlate) layoutOnPlates();
+  else $("ov3d").textContent = "Glisser pour tourner, molette pour zoomer, clic droit pour déplacer";
+  grid.visible = !S.showPlate;
   V3.scene.add(group3D);
-  const [x, y] = S.frame, d = Math.max(x, y) * 1.3;
+  const ext = S.showPlate ? [S.pieces.length * (PLATE.size + PLATE.gap) - PLATE.gap, PLATE.size] : S.frame;
+  const [x, y] = ext, d = S.showPlate ? Math.max(x, y) * 1.6 : Math.max(x, y) * 1.3;
   V3.camera.position.set(0, -d * 0.7, d * 0.9); V3.controls.target.set(0, 0, 0); V3.controls.update(); V3.dirty = true;
 }
+// ---- plateau de la Bambu Lab P2S : une pièce par plateau, comme à l'impression ----
+const PLATE = { name: "P2S", size: 256, gap: 40 };
+let plateTex = null;
+function plateTexture() {
+  if (plateTex) return plateTex;
+  plateTex = canvasTex(PLATE.size, PLATE.size, 4, (g, w, h) => {
+    // PEI texturé : fond bronze et grain fin
+    g.fillStyle = "#6f5734"; g.fillRect(0, 0, w, h);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 26000; i++) { const v = rnd(); g.fillStyle = v < 0.5 ? "rgba(40,28,12,.35)" : "rgba(215,180,120,.28)"; g.fillRect(rnd() * w, rnd() * h, 0.35 + rnd() * 0.5, 0.35 + rnd() * 0.5); }
+    // repères discrets aux coins et cote gravée devant
+    g.strokeStyle = "rgba(235,215,175,.55)"; g.lineWidth = 0.6;
+    for (const [x, y, sx, sy] of [[4, 4, 1, 1], [w - 4, 4, -1, 1], [4, h - 4, 1, -1], [w - 4, h - 4, -1, -1]]) { g.beginPath(); g.moveTo(x + sx * 10, y); g.lineTo(x, y); g.lineTo(x, y + sy * 10); g.stroke(); }
+    g.fillStyle = "rgba(235,215,175,.6)"; g.font = "600 5px Inter, sans-serif"; g.textAlign = "center";
+    g.fillText(PLATE.name + " · 256 × 256 mm", w / 2, h - 6);
+  });
+  return plateTex;
+}
+function layoutOnPlates() {
+  const n = S.pieces.length, P = PLATE.size, over = [];
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.85, metalness: 0.25 });
+  const bedMat = new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.7, metalness: 0.3 });
+  group3D.children.slice().forEach((o, i) => {
+    const p = S.pieces[i], cx = (i - (n - 1) / 2) * (P + PLATE.gap);
+    o.position.set(cx, 0, 0);
+    // tôle de 256 mm posée sur le plateau chauffant
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(P, P, 0.8), [bedMat, bedMat, bedMat, bedMat, plateMat, bedMat]);
+    plate.position.set(cx, 0, -0.45); group3D.add(plate);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(P + 14, P + 14, 6), bedMat);
+    bed.position.set(cx, 0, -3.9); group3D.add(bed);
+    // la pièce tient-elle sur le plateau ?
+    const s = p.base.size, w = p.k % 2 ? s[1] : s[0], h = p.k % 2 ? s[0] : s[1];
+    if (w > P || h > P) {
+      over.push(p.name + " (" + Math.round(w) + " × " + Math.round(h) + " mm)");
+      const pts = [[-P / 2, -P / 2], [P / 2, -P / 2], [P / 2, P / 2], [-P / 2, P / 2], [-P / 2, -P / 2]].map(([x, y]) => new THREE.Vector3(cx + x, y, 0.2));
+      group3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff4d4d })));
+    }
+  });
+  $("ov3d").textContent = over.length ? "Trop grand pour le plateau de la P2S (256 × 256 mm) : " + over.join(", ") + "."
+    : n > 1 ? "Plateau P2S : " + n + " pièces, une par plateau. Tout tient." : "Plateau P2S, 256 × 256 mm : la pièce tient.";
+  $("ov3d").classList.toggle("warn", over.length > 0);
+}
+$("plateBtn").onclick = () => {
+  S.showPlate = !S.showPlate;
+  $("plateBtn").setAttribute("aria-pressed", S.showPlate); $("plateBtn").classList.toggle("on", S.showPlate);
+  try { localStorage.setItem("atelier-plateau", S.showPlate ? "1" : "0"); } catch (e) { }
+  show3DPieces();
+};
+try { S.showPlate = localStorage.getItem("atelier-plateau") === "1"; } catch (e) { S.showPlate = false; }
+$("plateBtn").setAttribute("aria-pressed", S.showPlate); $("plateBtn").classList.toggle("on", S.showPlate);
 function recolor3D() {
   const fm = filaments();
   if (group3D) { group3D.children.forEach(o => colorObject(o, fm.cols)); V3.dirty = true; }
