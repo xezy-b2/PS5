@@ -241,6 +241,7 @@
   .gLib{display:flex;flex-wrap:wrap;gap:6px}
   .gChip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);border-radius:20px;padding:2px 8px 2px 4px;font-size:12px}
   .gChip .swatch{width:14px;height:14px;border-radius:50%}
+  .gNeed{border:1px solid #e0a23a;background:#e0a23a1f;border-radius:10px;padding:10px;font-size:13px;margin:8px 0}
   .gChip{cursor:pointer}.gChip.off{opacity:.4;text-decoration:line-through}
   .gChip button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 0 0 2px}
   .gAdj{margin:6px 0 8px;font-size:13px}.gAdj summary{cursor:pointer;font-weight:650}
@@ -443,6 +444,7 @@
       <div class="row"><label for="gSwaps">Changements au maximum</label><select id="gSwaps"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>8</option><option>10</option></select></div>
       <div class="row"><label for="gFree" title="Autorise un filament clair sous un foncé et le retour d'un filament plus haut : souvent plus fidèle, mais moins habituel">Ordre libre des filaments</label><input type="checkbox" id="gFree"></div>
       <div class="row"><label for="gEffort">Recherche</label><select id="gEffort"><option value="900">Rapide</option><option value="1800" selected>Normale</option><option value="5000">Approfondie</option></select></div>
+      <div id="gNeed" class="gNeed hidden"><span></span><button class="btn" id="gReset" style="width:100%;margin-top:8px">Remettre les couleurs de base</button></div>
       <button class="btn primary" id="gAuto" style="width:100%;margin:8px 0">Choisir automatiquement filaments et couches</button>
       <details class="gAdj" id="gAdjBox"><summary>Retoucher la photo</summary>
         <div class="gSl"><label>Luminosité</label><input type="range" id="gBri" min="-50" max="50" value="0"><span></span></div>
@@ -1578,7 +1580,9 @@ async function gradRefresh(opts) {
   const st = S.grad.stack; st[0].from = 1;
   for (let j = 1; j < st.length; j++) st[j].from = Math.min(lv.Lm, Math.max(st[j - 1].from + 1, st[j].from, lv.Lb + 1));
   for (const s of st) s.td = tdOf(s.c);
-  if (S.img) {
+  S.grad.need = new Set(st.map(x => x.c.toLowerCase())).size < 2;   // une seule couleur : pas de dégradé possible
+  if (S.img && S.grad.need) { S.grad.cells = null; S.grad.err = 0; }
+  else if (S.img) {
     S.grad.cells = gradCells(st, p, { light: gradLight(), dither: !!S.grad.dither, smooth: $("smooth").checked }); S.grad.cellsImg = S.img.id;
     if (!opts.optimize) { const smp = gradSamples(p, 2500); S.grad.err = Math.sqrt(stackError(st, p, smp, gradLight())); }
   } else S.grad.cells = null;
@@ -1626,6 +1630,11 @@ function renderGradBox() {
     (p.b > 0 ? ", cadre à " + lv.z(lv.Lf).toFixed(2).replace(".", ",") + " mm" : "") + " · " + lv.Lf + " couches · " + n + " changement" + (n > 1 ? "s" : "") + " de filament" +
     (S.grad.err ? " · fidélité : " + (S.grad.err < 5 ? "excellente" : S.grad.err < 8 ? "très bonne" : S.grad.err < 12 ? "bonne" : S.grad.err < 18 ? "moyenne" : "faible : ajoute des couleurs ou retouche la photo") + " (écart moyen ΔE " + S.grad.err.toFixed(1).replace(".", ",") + ")" : "");
   $("gMsg").textContent = gradientNoteText();
+  const avail = gradAvailable().length, warn = $("gNeed");
+  warn.classList.toggle("hidden", !(S.grad.need || avail < 2));
+  warn.querySelector("span").textContent = avail < 2
+    ? "Il te faut au moins 2 couleurs actives dans « Mes couleurs » (une couleur barrée est exclue : clique dessus pour la réactiver). En attendant, l'aperçu montre ta photo."
+    : "Choisis au moins 2 couleurs différentes ci-dessus. En attendant, l'aperçu montre ta photo.";
   // mes couleurs : clic = utiliser ou non pour la recherche, ✕ = retirer
   const chips = $("gLib"); chips.innerHTML = "";
   lib.forEach((f, i) => {
@@ -1633,7 +1642,7 @@ function renderGradBox() {
     b.title = f.on === false ? "Non utilisé par la recherche automatique : clique pour l'activer" : "Utilisé par la recherche automatique : clique pour l'exclure";
     b.innerHTML = '<span class="swatch" style="background:' + f.c + '"></span>' + f.n + ' <button title="Retirer de mes couleurs">✕</button>';
     b.onclick = e => { if (e.target.tagName === "BUTTON") return; const l = gradLibrary(); l[i].on = l[i].on === false; saveGradLibrary(l); renderGradBox(); };
-    b.querySelector("button").onclick = () => { const l = gradLibrary(); l.splice(i, 1); saveGradLibrary(l.length ? l : [{ n: "Noir", c: "#111111", on: true }]); renderGradBox(); };
+    b.querySelector("button").onclick = () => { const l = gradLibrary(); l.splice(i, 1); saveGradLibrary(l); renderGradBox(); };
     chips.appendChild(b);
   });
 }
@@ -2668,8 +2677,8 @@ function draw2DNow() {
   };
   if (S.img) outline(S.rect.cx, S.rect.cy, S.rect.w, S.rect.h, S.rect.rot, S.sel === "img" ? "#6ea0ff" : "#6ea0ff55");
   for (const t of S.texts) if (t._m && S.sel === t.id) outline(t.cx, t.cy, t._m.wmm, t._m.hmm, t.rot, "#ffb547");
-  if (isGradient() && gradBusy) {
-    const m = "Calcul des couleurs en cours…"; ctx.save(); ctx.font = (600 * 1) + " " + 14 * dpr + "px system-ui, sans-serif";
+  if (isGradient() && (gradBusy || (S.img && S.grad.need))) {
+    const m = gradBusy ? "Calcul des couleurs en cours…" : "Aperçu de ta photo : ajoute au moins 2 couleurs pour voir le rendu imprimé"; ctx.save(); ctx.font = (600 * 1) + " " + 14 * dpr + "px system-ui, sans-serif";
     const w = ctx.measureText(m).width + 28 * dpr; ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(W / 2 - w / 2, 18 * dpr, w, 34 * dpr);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(m, W / 2, 35 * dpr); ctx.restore();
   }
@@ -3099,6 +3108,12 @@ try { if (localStorage.getItem("atelier-nettoyage") === "0") $("cleanFine").chec
   $("gCompare").addEventListener("pointerdown", () => cmp(true));
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) $("gCompare").addEventListener(ev, () => { if (S.grad.compare) cmp(false); });
 }
+$("gReset").onclick = () => {
+  const l = gradLibrary().map(f => ({ ...f, on: true }));
+  for (const d of GRAD_LIB_DEFAULT) if (!l.some(f => f.c.toLowerCase() === d.c.toLowerCase())) l.push({ ...d, on: true });
+  saveGradLibrary(l); S.grad.stack = null; renderGradBox();
+  if (S.img) gradRefresh({ optimize: true }).then(markChange); else gradRefresh();
+};
 $("gAuto").onclick = () => { if (!S.img) { $("gMsg").textContent = "Ajoute d'abord une photo."; return; } gradRefresh({ optimize: true }).then(markChange); };
 $("gMax").onchange = () => { if (S.img) gradRefresh({ optimize: true }); };
 $("gSwaps").onchange = () => { if (S.img) gradRefresh({ optimize: true }); };
