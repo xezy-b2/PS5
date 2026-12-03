@@ -243,6 +243,8 @@
   .gChip .swatch{width:14px;height:14px;border-radius:50%}
   .gChip{cursor:pointer}.gChip.off{opacity:.4;text-decoration:line-through}
   .gChip button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 0 0 2px}
+  .gAdj{margin:6px 0 8px;font-size:13px}.gAdj summary{cursor:pointer;font-weight:650}
+  .gSl{display:grid;grid-template-columns:78px 1fr 40px;gap:6px;align-items:center;margin-top:6px}.gSl span{font-size:12px;color:var(--muted);text-align:right}
   .gAdd{display:flex;gap:6px;margin-top:8px}.gAdd input:not([type=color]){flex:1;min-width:0}
   .objsel .new{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
   #objFields select{width:100%}
@@ -437,7 +439,21 @@
     <div id="gradBox" class="hidden">
       <p class="hint" style="margin-top:0">L'image devient un relief : on change de filament à certaines couches, et la transparence des filaments mélange les teintes.</p>
       <div class="row"><label for="gMax">Filaments au maximum</label><select id="gMax"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div>
+      <div class="row"><label for="gLight">Éclairage du cadre</label><select id="gLight"><option value="front">De face (au mur)</option><option value="back">À contre-jour (lumière derrière)</option></select></div>
+      <div class="row"><label for="gSwaps">Changements au maximum</label><select id="gSwaps"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>8</option><option>10</option></select></div>
+      <div class="row"><label for="gFree" title="Autorise un filament clair sous un foncé et le retour d'un filament plus haut : souvent plus fidèle, mais moins habituel">Ordre libre des filaments</label><input type="checkbox" id="gFree"></div>
+      <div class="row"><label for="gEffort">Recherche</label><select id="gEffort"><option value="900">Rapide</option><option value="1800" selected>Normale</option><option value="5000">Approfondie</option></select></div>
       <button class="btn primary" id="gAuto" style="width:100%;margin:8px 0">Choisir automatiquement filaments et couches</button>
+      <details class="gAdj" id="gAdjBox"><summary>Retoucher la photo</summary>
+        <div class="gSl"><label>Luminosité</label><input type="range" id="gBri" min="-50" max="50" value="0"><span></span></div>
+        <div class="gSl"><label>Contraste</label><input type="range" id="gCon" min="-50" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Saturation</label><input type="range" id="gSat" min="-100" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Gamma</label><input type="range" id="gGam" min="0.5" max="2" step="0.05" value="1"><span></span></div>
+        <div class="gSl"><label>Netteté</label><input type="range" id="gSharp" min="0" max="100" value="0"><span></span></div>
+        <button class="btn" id="gAdjReset">Réinitialiser</button>
+      </details>
+      <div class="row"><label for="gDither">Tramage (plus de nuances)</label><input type="checkbox" id="gDither"></div>
+      <button class="btn" id="gCompare" style="width:100%;margin:6px 0">Maintenir pour voir la photo d'origine</button>
       <div id="gStack" class="gStack"></div>
       <div class="hint" id="gSum"></div>
       <div class="hint" id="gMsg"></div>
@@ -1301,11 +1317,25 @@ function gradLevels(p) {
   const Lf = p.b > 0 ? Math.max(Lm, Lm + Math.round(p.bh / p.lh)) : Lm;
   return { Lb, Lm, Lf, z: k => p.first + (k - 1) * p.lh, thick: k => k === 1 ? p.first : p.lh };
 }
-// couleur vue de dessus quand on s'arrête à la couche k (k = 1..upto), modèle de transparence par couches
-function stackColors(stack, p, upto) {
+// Couleur perçue quand le relief s'arrête à la couche k (k = 1..upto).
+// De face : chaque couche recouvre la précédente avec une opacité 1 - exp(-3·épaisseur/TD).
+// À contre-jour : la lumière traverse toutes les couches ; chaque filament filtre les canaux
+// qu'il absorbe (un rouge laisse passer le rouge, un noir presque rien).
+function stackColors(stack, p, upto, light) {
   const lv = gradLevels(p), out = new Array(upto + 1);
   const cols = stack.map(s => hexRGB(s.c).map(lin)), td = stack.map(s => Math.max(0.05, s.td || tdOf(s.c)));
-  let C = cols[0].slice(), fi = 0;
+  let fi = 0;
+  if (light === "back") {
+    const I = [1, 1, 1];
+    for (let k = 1; k <= upto; k++) {
+      while (fi + 1 < stack.length && k >= stack[fi + 1].from) fi++;
+      const t = lv.thick(k), F = cols[fi], q = 3 * t / td[fi];
+      for (let c = 0; c < 3; c++) I[c] *= Math.exp(-q * (1 - 0.65 * F[c]));
+      out[k] = [unlin(Math.min(1, I[0])), unlin(Math.min(1, I[1])), unlin(Math.min(1, I[2]))];
+    }
+    return out;
+  }
+  let C = cols[0].slice();
   for (let k = 1; k <= upto; k++) {
     while (fi + 1 < stack.length && k >= stack[fi + 1].from) fi++;
     const a = 1 - Math.exp(-3 * lv.thick(k) / td[fi]), F = cols[fi];
@@ -1315,98 +1345,215 @@ function stackColors(stack, p, upto) {
   return out;
 }
 function filamentAt(stack, k) { let fi = 0; while (fi + 1 < stack.length && k >= stack[fi + 1].from) fi++; return fi; }
+// écart de couleur perceptif (CIE ΔE94, au carré), la référence étant la couleur de l'image
+function de94(L1, a1, b1, C1, L2, a2, b2) {
+  const C2 = Math.sqrt(a2 * a2 + b2 * b2), dL = L1 - L2, dC = C1 - C2, da = a1 - a2, db = b1 - b2;
+  let dH2 = da * da + db * db - dC * dC; if (dH2 < 0) dH2 = 0;
+  const sc = 1 + 0.045 * C1, sh = 1 + 0.015 * C1;
+  return dL * dL + (dC / sc) * (dC / sc) + dH2 / (sh * sh);
+}
 
-// échantillon de l'image (Lab), pour l'optimisation
-function gradSamples(n) {
-  const out = [], d = S.img.rgba, N = S.img.w * S.img.h;
-  let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let t = 0; t < n * 4 && out.length < n; t++) { const i = Math.floor(rnd() * N); if (d[i * 4 + 3] < 128) continue; out.push(labOf(d[i * 4], d[i * 4 + 1], d[i * 4 + 2])); }
+// ---- retouches de la photo (luminosité, contraste, saturation, gamma, netteté) ----
+function gradAdj() { return S.grad.adj || (S.grad.adj = { bri: 0, con: 0, sat: 0, gam: 1, sharp: 0 }); }
+let adjCache = { key: "", rgba: null };
+function boxBlur3(src, w, h) {
+  const out = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; s += src[(yy * w + xx) * 4 + c]; n++; } }
+    out[(y * w + x) * 4 + c] = s / n;
+  }
   return out;
 }
-function stackError(stack, p, samples) {
-  const lv = gradLevels(p), cols = stackColors(stack, p, lv.Lm), L = [];
-  for (let k = lv.Lb; k <= lv.Lm; k++) L.push(labOf(cols[k][0], cols[k][1], cols[k][2]));
-  let e = 0;
-  for (const s of samples) {
-    let b = Infinity;
-    for (const c of L) { const d0 = s[0] - c[0], d1 = s[1] - c[1], d2 = s[2] - c[2], v = d0 * d0 + d1 * d1 + d2 * d2; if (v < b) b = v; }
-    e += b;
+function gradRGBA() {
+  const a = gradAdj(), key = S.img.id + "|" + JSON.stringify(a);
+  if (adjCache.key === key) return adjCache.rgba;
+  const src = S.img.rgba, w = S.img.w, h = S.img.h, n = w * h, out = new Uint8ClampedArray(src.length);
+  let base = src;
+  if (a.sharp > 0) { const b2 = boxBlur3(boxBlur3(src, w, h), w, h), k = a.sharp / 40; base = new Float32Array(src.length); for (let i = 0; i < src.length; i++) base[i] = src[i] + (src[i] - b2[i]) * k; }
+  const c = 1 + a.con / 100, s = 1 + a.sat / 100, g = 1 / a.gam, bri = a.bri * 2.55;
+  for (let i = 0; i < n; i++) {
+    let r = (base[i * 4] - 128) * c + 128 + bri, gg = (base[i * 4 + 1] - 128) * c + 128 + bri, b = (base[i * 4 + 2] - 128) * c + 128 + bri;
+    const Y = 0.299 * r + 0.587 * gg + 0.114 * b;
+    r = Y + (r - Y) * s; gg = Y + (gg - Y) * s; b = Y + (b - Y) * s;
+    out[i * 4] = 255 * Math.pow(Math.min(1, Math.max(0, r / 255)), g);
+    out[i * 4 + 1] = 255 * Math.pow(Math.min(1, Math.max(0, gg / 255)), g);
+    out[i * 4 + 2] = 255 * Math.pow(Math.min(1, Math.max(0, b / 255)), g);
+    out[i * 4 + 3] = src[i * 4 + 3];
   }
-  return e / samples.length;
+  adjCache = { key, rgba: out };
+  return out;
 }
-// cherche les filaments, leur ordre et les couches de changement qui collent le mieux à l'image
-async function gradOptimize(p, maxColors, onMsg) {
+// ---- l'image ramenée à la résolution d'impression (une cellule = le détail du relief) ----
+let cellCache = { key: "", v: null };
+function gradCellsLab(p) {
+  const r = S.rect, det = Math.max(0.15, p.det);
+  const gw = Math.max(8, Math.min(1400, Math.round(r.w / det))), gh = Math.max(8, Math.min(1400, Math.round(r.h / det)));
+  const key = [S.img.id, JSON.stringify(gradAdj()), gw, gh].join("|");
+  if (cellCache.key === key) return cellCache.v;
+  const rgba = gradRGBA(), W = S.img.w, H = S.img.h, n = gw * gh, lab = new Float32Array(n * 4), alpha = new Uint8Array(n);
+  for (let cy = 0; cy < gh; cy++) {
+    const y0 = Math.floor(cy * H / gh), y1 = Math.max(y0 + 1, Math.floor((cy + 1) * H / gh)), sy = Math.max(1, Math.floor((y1 - y0) / 4));
+    for (let cx = 0; cx < gw; cx++) {
+      const x0 = Math.floor(cx * W / gw), x1 = Math.max(x0 + 1, Math.floor((cx + 1) * W / gw)), sx = Math.max(1, Math.floor((x1 - x0) / 4));
+      let R = 0, G = 0, B = 0, A = 0, k = 0;
+      for (let y = y0; y < y1; y += sy) for (let x = x0; x < x1; x += sx) { const i = (y * W + x) * 4; R += lin(rgba[i]); G += lin(rgba[i + 1]); B += lin(rgba[i + 2]); A += rgba[i + 3]; k++; }
+      const j = cy * gw + cx, L = labOf(unlin(R / k), unlin(G / k), unlin(B / k));
+      lab[j * 4] = L[0]; lab[j * 4 + 1] = L[1]; lab[j * 4 + 2] = L[2]; lab[j * 4 + 3] = Math.sqrt(L[1] * L[1] + L[2] * L[2]);
+      alpha[j] = A / k >= 128 ? 1 : 0;
+    }
+  }
+  cellCache = { key, v: { gw, gh, lab, alpha } };
+  return cellCache.v;
+}
+function levelPalette(stack, p, light) {
+  const lv = gradLevels(p), cols = stackColors(stack, p, lv.Lm, light), L = [];
+  for (let k = lv.Lb; k <= lv.Lm; k++) L.push(labOf(cols[k][0], cols[k][1], cols[k][2]));
+  return L;
+}
+// échantillon pour la recherche : des cellules d'impression opaques
+function gradSamples(p, n) {
+  const C = gradCellsLab(p), N = C.gw * C.gh, out = [];
+  let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let t = 0; t < n * 4 && out.length < n * 4; t++) { const j = Math.floor(rnd() * N); if (!C.alpha[j]) continue; out.push(C.lab[j * 4], C.lab[j * 4 + 1], C.lab[j * 4 + 2], C.lab[j * 4 + 3]); }
+  return Float32Array.from(out);
+}
+function stackError(stack, p, samples, light) {
+  const L = levelPalette(stack, p, light), n = samples.length / 4;
+  let e = 0;
+  for (let s = 0; s < n; s++) {
+    const l = samples[s * 4], a = samples[s * 4 + 1], b = samples[s * 4 + 2], c = samples[s * 4 + 3];
+    let best = Infinity;
+    for (let k = 0; k < L.length; k++) { const v = de94(l, a, b, c, L[k][0], L[k][1], L[k][2]); if (v < best) best = v; }
+    e += best;
+  }
+  return e / n;
+}
+// ---- recherche des filaments, de leur ordre et des couches de changement ----
+// 1) toutes les combinaisons de filaments (ordre clair → foncé), hauteurs réparties ;
+// 2) recuit simulé : décaler un changement, changer un filament, inverser deux étages,
+//    ajouter ou retirer un étage (un filament peut revenir plus haut) ;
+// 3) ajustement fin de chaque couche de changement.
+async function gradOptimize(p, maxColors, light, onMsg, budget, maxSwaps, free) {
+  maxSwaps = maxSwaps || 99;
+  budget = budget || 1800;
   const lib = gradAvailable().map(f => ({ n: f.n, c: f.c, td: tdOf(f.c) })).sort((a, b) => lumOf(a.c) - lumOf(b.c));
   if (lib.length < 2) throw new Error("Coche au moins 2 filaments dans tes couleurs.");
-  const samples = gradSamples(2200), lv = gradLevels(p), span = lv.Lm - lv.Lb;
+  if (light === "back") lib.reverse();                       // à contre-jour : les couches claires d'abord
+  const samples = gradSamples(p, 2500), lv = gradLevels(p), span = lv.Lm - lv.Lb;
   const K = Math.max(2, Math.min(maxColors, lib.length, span));
+  const err = st => stackError(st, p, samples, light) + 2.5 * (st.length - 1);
   const subsets = [], pick = (start, cur) => {
     if (cur.length >= 2) subsets.push(cur.slice());
     if (cur.length === K) return;
     for (let i = start; i < lib.length; i++) { cur.push(i); pick(i + 1, cur); cur.pop(); }
   };
   pick(0, []);
-  let pool = subsets;
-  if (pool.length > 260) pool = pool.filter(s => s[0] === 0);              // trop de choix : on garde le plus foncé en socle
-  const make = idx => idx.map((li, j) => ({ ...lib[li], from: j === 0 ? 1 : lv.Lb + 1 + Math.round((j - 1) * span / (idx.length - 1)) }));
+  let pool = subsets.filter(s => s.length - 1 <= maxSwaps); if (pool.length > 300) pool = pool.filter(s => s[0] === 0);
+  const make = idx => idx.map((li, j) => ({ ...lib[li], from: j === 0 ? 1 : lv.Lb + 1 + Math.round((j - 1) * span / idx.length) }));
   const scored = [];
   for (let s = 0; s < pool.length; s++) {
-    const st = make(pool[s]); scored.push([stackError(st, p, samples), st]);
-    if (s % 20 === 0) { onMsg && onMsg("essai des combinaisons " + Math.round(100 * s / pool.length) + " %"); await tick(); }
+    const st = make(pool[s]); scored.push([err(st), st]);
+    if (s % 25 === 0) { onMsg && onMsg("combinaisons " + Math.round(100 * s / pool.length) + " %"); await tick(); }
   }
   scored.sort((a, b) => a[0] - b[0]);
-  let best = null;
-  for (let r = 0; r < Math.min(6, scored.length); r++) {
-    let [err, st] = scored[r];
-    st = st.map(x => ({ ...x }));
-    for (let it = 0; it < 4; it++) {
+  // ajustement des hauteurs pour les meilleures combinaisons, avant de comparer
+  const polish = (st, e0, passes) => {
+    let bErr = e0; st = st.map(s => ({ ...s }));
+    for (let pass = 0; pass < passes; pass++) {
       let moved = false;
       for (let j = 1; j < st.length; j++) {
         const lo = j === 1 ? lv.Lb + 1 : st[j - 1].from + 1, hi = j === st.length - 1 ? lv.Lm : st[j + 1].from - 1;
         let bp = st[j].from;
-        for (let q = lo; q <= hi; q++) { st[j].from = q; const e = stackError(st, p, samples); if (e < err - 1e-9) { err = e; bp = q; moved = true; } }
+        for (let q = lo; q <= hi; q++) { st[j].from = q; const e = err(st); if (e < bErr - 1e-9) { bErr = e; bp = q; moved = true; } }
         st[j].from = bp;
       }
-      onMsg && onMsg("réglage des hauteurs " + (r + 1) + "/" + Math.min(6, scored.length)); await tick();
       if (!moved) break;
     }
-    if (!best || err < best[0]) best = [err, st];
-  }
-  return { stack: best[1], err: Math.sqrt(best[0]) };
-}
-// carte des couches pour chaque pixel de l'image (couleur la plus proche le long du relief)
-function gradLevelMap(stack, p) {
-  const lv = gradLevels(p), cols = stackColors(stack, p, lv.Lm), L = [];
-  for (let k = lv.Lb; k <= lv.Lm; k++) L.push(labOf(cols[k][0], cols[k][1], cols[k][2]));
-  const lut = new Uint8Array(32768).fill(255), d = S.img.rgba, N = S.img.w * S.img.h;
-  let map = new Uint8Array(N);
-  for (let i = 0; i < N; i++) {
-    if (d[i * 4 + 3] < 128) { map[i] = lv.Lb; continue; }
-    const key = (d[i * 4] >> 3) << 10 | (d[i * 4 + 1] >> 3) << 5 | (d[i * 4 + 2] >> 3);
-    let k = lut[key];
-    if (k === 255) {
-      const s = labOf((d[i * 4] & 248) + 4, (d[i * 4 + 1] & 248) + 4, (d[i * 4 + 2] & 248) + 4);
-      let b = Infinity; k = 0;
-      L.forEach((c, j) => { const v = (s[0] - c[0]) ** 2 + (s[1] - c[1]) ** 2 + (s[2] - c[2]) ** 2; if (v < b) { b = v; k = j; } });
-      lut[key] = k;
+    return [bErr, st];
+  };
+  for (let r = 0; r < Math.min(10, scored.length); r++) { scored[r] = polish(scored[r][1], scored[r][0], 2); if (r % 2) { onMsg && onMsg("hauteurs " + (r + 1) + "/10"); await tick(); } }
+  scored.sort((a, b) => a[0] - b[0]);
+  const valid = st => {
+    if (st.length < 2 || st[0].from !== 1) return false;
+    for (let j = 1; j < st.length; j++) { if (st[j].from <= (j === 1 ? lv.Lb : st[j - 1].from) || st[j].from > lv.Lm) return false; if (st[j].c === st[j - 1].c) return false; }
+    if (!free) for (let j = 1; j < st.length; j++) {          // ordre classique : du plus foncé au plus clair
+      const d = lumOf(st[j].c) - lumOf(st[j - 1].c);
+      if (light === "back" ? d > 0 : d < 0) return false;
     }
-    map[i] = lv.Lb + k;
+    return new Set(st.map(s => s.c)).size <= K && st.length - 1 <= maxSwaps;
+  };
+  let seed = 98765; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ri = n => Math.floor(rnd() * n);
+  const mutate = st0 => {
+    const st = st0.map(s => ({ ...s })), m = rnd();
+    if (m < 0.45) { const j = 1 + ri(st.length - 1); st[j].from += (ri(2) ? 1 : -1) * (1 + ri(3)); }
+    else if (m < 0.65) { const j = ri(st.length), f = lib[ri(lib.length)]; st[j] = { ...f, from: st[j].from }; }
+    else if (m < 0.78 && st.length > 2) { const j = ri(st.length - 1); const a = { n: st[j].n, c: st[j].c, td: st[j].td }; Object.assign(st[j], { n: st[j + 1].n, c: st[j + 1].c, td: st[j + 1].td }); Object.assign(st[j + 1], a); }
+    else if (m < 0.9 && st.length < K + 2) { const f = lib[ri(lib.length)], z = lv.Lb + 1 + ri(span); st.push({ ...f, from: z }); st.sort((a, b) => a.from - b.from); }
+    else if (st.length > 2) { st.splice(1 + ri(st.length - 1), 1); }
+    return st;
+  };
+  let best = scored[0], cur = [best[0], best[1]];
+  const t0 = performance.now(), T0 = Math.max(1, best[0] * 0.25);
+  let it = 0;
+  // plusieurs départs : les meilleures combinaisons de l'étape 1
+  const starts = scored.slice(0, 3);
+  for (let r = 0; r < 3 && scored.length > 3; r++) starts.push(scored[3 + ri(scored.length - 3)]);     // départs au hasard : on sort des sentiers battus
+  for (let sIdx = 0; sIdx < starts.length; sIdx++) {
+    cur = [starts[sIdx][0], starts[sIdx][1]];
+    const tEnd = t0 + budget * (sIdx + 1) / starts.length;
+    while (performance.now() < tEnd) {
+      const frac = (performance.now() - t0) / budget, T = T0 * (1 - frac) + 1e-3;
+      const st = mutate(cur[1]);
+      if (!valid(st)) continue;
+      const e = err(st);
+      if (e < cur[0] || rnd() < Math.exp(-(e - cur[0]) / T)) { cur = [e, st]; if (e < best[0]) best = [e, st]; }
+      if (++it % 40 === 0) { onMsg && onMsg("affinage " + Math.round(100 * Math.min(1, frac)) + " %"); await tick(); }
+    }
   }
-  if ($("smooth").checked) {                     // médiane 3 × 3 : retire le bruit de hauteur
-    const w = S.img.w, h = S.img.h, o = new Uint8Array(N), win = new Array(9);
+  // ajustement fin
+  const [, st] = polish(best[1], best[0], 3);
+  return { stack: st, err: Math.sqrt(Math.max(0, stackError(st, p, samples, light))) };
+}
+// ---- carte des couches à la résolution d'impression ----
+function gradCells(stack, p, opts) {
+  const C = gradCellsLab(p), n = C.gw * C.gh, lv = gradLevels(p), L = levelPalette(stack, p, opts.light);
+  const lev = new Uint8Array(n);
+  const nearest = (l, a, b, c) => { let best = Infinity, k = 0; for (let j = 0; j < L.length; j++) { const v = de94(l, a, b, c, L[j][0], L[j][1], L[j][2]); if (v < best) { best = v; k = j; } } return k; };
+  if (opts.dither) {
+    // diffusion d'erreur (Floyd-Steinberg en Lab, sens alterné) : plus de nuances perçues
+    const E = new Float32Array(n * 3), w = C.gw;
+    for (let y = 0; y < C.gh; y++) {
+      const rev = y % 2 === 1;
+      for (let xi = 0; xi < w; xi++) {
+        const x = rev ? w - 1 - xi : xi, j = y * w + x;
+        if (!C.alpha[j]) { lev[j] = lv.Lb; continue; }
+        const l = C.lab[j * 4] + E[j * 3], a = C.lab[j * 4 + 1] + E[j * 3 + 1], b = C.lab[j * 4 + 2] + E[j * 3 + 2];
+        const k = nearest(l, a, b, Math.sqrt(a * a + b * b)); lev[j] = lv.Lb + k;
+        const el = (l - L[k][0]) * 0.8, ea = (a - L[k][1]) * 0.8, eb = (b - L[k][2]) * 0.8, dir = rev ? -1 : 1;
+        const push = (dx, dy, f) => { const xx = x + dx * dir, yy = y + dy; if (xx < 0 || xx >= w || yy >= C.gh) return; const q = (yy * w + xx) * 3; E[q] += el * f; E[q + 1] += ea * f; E[q + 2] += eb * f; };
+        push(1, 0, 7 / 16); push(-1, 1, 3 / 16); push(0, 1, 5 / 16); push(1, 1, 1 / 16);
+      }
+    }
+    return { gw: C.gw, gh: C.gh, lev, alpha: C.alpha };
+  }
+  for (let j = 0; j < n; j++) lev[j] = C.alpha[j] ? lv.Lb + nearest(C.lab[j * 4], C.lab[j * 4 + 1], C.lab[j * 4 + 2], C.lab[j * 4 + 3]) : lv.Lb;
+  if (opts.smooth) {               // médiane 3 × 3 : supprime les pics d'une seule cellule, impossibles à imprimer proprement
+    const o = new Uint8Array(n), win = new Array(9), w = C.gw, h = C.gh;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      let n = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = Math.min(w - 1, Math.max(0, x + dx)), yy = Math.min(h - 1, Math.max(0, y + dy)); win[n++] = map[yy * w + xx]; }
+      let m = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) win[m++] = lev[Math.min(h - 1, Math.max(0, y + dy)) * w + Math.min(w - 1, Math.max(0, x + dx))];
       win.sort((a, b) => a - b); o[y * w + x] = win[4];
     }
-    map = o;
+    return { gw: C.gw, gh: C.gh, lev: o, alpha: C.alpha };
   }
-  return map;
+  return { gw: C.gw, gh: C.gh, lev, alpha: C.alpha };
 }
 const isGradient = () => S.src.startsWith("obj:") && OBJECTS[S.src.slice(4)] && OBJECTS[S.src.slice(4)].gradient;
 function gradParams() { return objParams(OBJECTS[S.src.slice(4)]); }
 function gradStack() { return S.grad.stack; }
-// recalcule l'aperçu (carte des couches + image simulée) ; lance l'optimisation au besoin
+const gradLight = () => S.grad.light || "front";
+// recalcule l'aperçu (cellules + image simulée) ; lance la recherche au besoin
 let gradBusy = false;
 async function gradRefresh(opts) {
   opts = opts || {};
@@ -1416,20 +1563,34 @@ async function gradRefresh(opts) {
     if (!S.img) { S.grad.stack = S.grad.stack || defaultStack(p); }
     else {
       if (gradBusy) return; gradBusy = true;
-      try { $("gMsg").textContent = "Recherche des meilleures couleurs…"; const r = await gradOptimize(p, +$("gMax").value, m => { $("gMsg").textContent = "Recherche : " + m + "…"; }); S.grad.stack = r.stack; S.grad.err = r.err; }
-      catch (e) { $("gMsg").textContent = e.message; }
+      try {
+        $("gMsg").textContent = "Recherche des meilleures couleurs…";
+        const r = await gradOptimize(p, +$("gMax").value, gradLight(), m => { $("gMsg").textContent = "Recherche : " + m + "…"; }, opts.budget || +$("gEffort").value, +$("gSwaps").value, $("gFree").checked);
+        S.grad.stack = r.stack; S.grad.err = r.err;
+      } catch (e) { $("gMsg").textContent = e.message; }
       finally { gradBusy = false; }
     }
   }
-  // couches de changement toujours valides pour le relief actuel
   const st = S.grad.stack; st[0].from = 1;
   for (let j = 1; j < st.length; j++) st[j].from = Math.min(lv.Lm, Math.max(st[j - 1].from + 1, st[j].from, lv.Lb + 1));
   for (const s of st) s.td = tdOf(s.c);
-  S.grad.map = S.img ? gradLevelMap(st, p) : null;
-  S.grad.cols = stackColors(st, p, Math.max(lv.Lf, lv.Lm));
+  if (S.img) {
+    S.grad.cells = gradCells(st, p, { light: gradLight(), dither: !!S.grad.dither, smooth: $("smooth").checked });
+    if (!opts.optimize) { const smp = gradSamples(p, 2500); S.grad.err = Math.sqrt(stackError(st, p, smp, gradLight())); }
+  } else S.grad.cells = null;
+  S.grad.cellKey = gradCellSig();
+  S.grad.cols = stackColors(st, p, Math.max(lv.Lf, lv.Lm), gradLight());
   const fc = S.grad.cols[lv.Lf]; S.baseColor = hex(fc); tint = null;
   buildQuantCanvas(); renderGradBox(); draw2D(); invalidateGeom();
   if (document.querySelector('.tabs button[data-t="v3d"]').classList.contains("on")) show3DPieces();
+}
+// la taille de l'image change le nombre de cellules : recalcul différé pendant qu'on la redimensionne
+function gradCellSig() { const r = S.rect; return S.img ? [Math.round(r.w / 0.5), Math.round(r.h / 0.5)].join() : ""; }
+let gradTimer = 0;
+function scheduleGrad() {
+  if (!isGradient() || !S.img || !S.grad.stack || gradBusy) return;
+  if (gradCellSig() === S.grad.cellKey) return;
+  clearTimeout(gradTimer); gradTimer = setTimeout(() => gradRefresh(), 220);
 }
 function defaultStack(p) {
   let lib = gradAvailable(); if (lib.length < 2) lib = gradLibrary();
@@ -1439,6 +1600,7 @@ function defaultStack(p) {
 }
 function renderGradBox() {
   if (!isGradient()) return;
+  $("gLight").value = gradLight(); $("gDither").checked = !!S.grad.dither; if (window.gradShowAdj) window.gradShowAdj();
   const p = gradParams(), lv = gradLevels(p), st = S.grad.stack || [], lib = gradLibrary(), box = $("gStack");
   box.innerHTML = "";
   st.forEach((s, j) => {
@@ -1458,7 +1620,7 @@ function renderGradBox() {
   const n = st.length - 1;
   $("gSum").innerHTML = "Socle " + lv.z(lv.Lb).toFixed(2).replace(".", ",") + " mm, relief jusqu'à " + lv.z(lv.Lm).toFixed(2).replace(".", ",") + " mm" +
     (p.b > 0 ? ", cadre à " + lv.z(lv.Lf).toFixed(2).replace(".", ",") + " mm" : "") + " · " + lv.Lf + " couches · " + n + " changement" + (n > 1 ? "s" : "") + " de filament" +
-    (S.grad.err ? " · écart moyen avec l'image : " + S.grad.err.toFixed(1).replace(".", ",") + " (ΔE)" : "");
+    (S.grad.err ? " · fidélité : " + (S.grad.err < 5 ? "excellente" : S.grad.err < 8 ? "très bonne" : S.grad.err < 12 ? "bonne" : S.grad.err < 18 ? "moyenne" : "faible : ajoute des couleurs ou retouche la photo") + " (écart moyen ΔE " + S.grad.err.toFixed(1).replace(".", ",") + ")" : "");
   $("gMsg").textContent = gradientNoteText();
   // mes couleurs : clic = utiliser ou non pour la recherche, ✕ = retirer
   const chips = $("gLib"); chips.innerHTML = "";
@@ -1524,14 +1686,15 @@ function makeReliefMesh(p, levelAt) {
   return { pos, tri: Uint32Array.from(tri), lev, nTop: nx * ny * 2, lv };
 }
 async function gradGenerate() {
-  const p = gradParams(), lv = gradLevels(p), st = S.grad.stack, map = S.grad.map, piece = S.pieces[0];
+  const p = gradParams(), lv = gradLevels(p), st = S.grad.stack, G = S.grad.cells, piece = S.pieces[0];
   const r = S.rect, cs = Math.cos(r.rot), sn = Math.sin(r.rot), texts = S.texts.filter(t => t._m);
   const levelAt = (x, y) => {
     for (const t of texts) if (inText(t, x, y)) return lv.Lf;
-    if (!(S.img && map)) return lv.Lb;
+    if (!(S.img && G)) return lv.Lb;
     const ddx = x - r.cx, ddy = y - r.cy, u = (cs * ddx + sn * ddy) / r.w + 0.5, v = 0.5 - (-sn * ddx + cs * ddy) / r.h;
     if (u < 0 || u >= 1 || v < 0 || v >= 1) return lv.Lb;
-    return map[Math.floor(v * S.img.h) * S.img.w + Math.floor(u * S.img.w)];
+    const j = Math.floor(v * G.gh) * G.gw + Math.floor(u * G.gw);
+    return G.alpha[j] ? G.lev[j] : lv.Lb;
   };
   const m = makeReliefMesh(p, levelAt), nT = m.tri.length / 3, ext = new Uint8Array(nT).fill(1), tcol = new Float32Array(nT * 3);
   const cols = S.grad.cols, top = cols[lv.Lf];
@@ -1541,7 +1704,7 @@ async function gradGenerate() {
     tcol[t * 3] = c[0] / 255; tcol[t * 3 + 1] = c[1] / 255; tcol[t * 3 + 2] = c[2] / 255;
   }
   const mesh = { pos: m.pos, tri: m.tri };
-  return { piece, mesh, ext, tcol, grad: { stack: st.map(s => ({ ...s })), p: { ...p }, lv: { Lb: lv.Lb, Lm: lv.Lm, Lf: lv.Lf } } };
+  return { piece, mesh, ext, tcol, grad: { stack: st.map(s => ({ ...s })), p: { ...p }, lv: { Lb: lv.Lb, Lm: lv.Lm, Lf: lv.Lf }, light: gradLight(), adj: { ...gradAdj() }, dither: !!S.grad.dither } };
 }
 // fiche des changements de filament
 function gradSheet(g) {
@@ -1550,7 +1713,8 @@ function gradSheet(g) {
   s += "Réglages d'impression OBLIGATOIRES dans Bambu Studio (sinon les couleurs tombent mal) :\r\n";
   s += "  - Hauteur de couche : " + p.lh.toFixed(2) + " mm\r\n  - Hauteur de la première couche : " + p.first.toFixed(2) + " mm\r\n";
   s += "  - Remplissage : 100 % (ou parois suffisantes) pour que la lumière traverse de façon régulière\r\n  - Imprimer à plat, image vers le haut\r\n\r\n";
-  s += "Hauteur totale : " + z(lv.Lf).toFixed(2) + " mm, " + lv.Lf + " couches.\r\n\r\nFilaments et changements :\r\n";
+  s += "Hauteur totale : " + z(lv.Lf).toFixed(2) + " mm, " + lv.Lf + " couches.\r\n";
+  s += "Calculé pour un éclairage " + (g.grad.light === "back" ? "à contre-jour (lumière derrière le cadre)" : "de face (cadre au mur)") + ".\r\n\r\nFilaments et changements :\r\n";
   stack.forEach((f, j) => {
     s += j === 0 ? "  Départ (couche 1) : " : "  Couche " + f.from + " (affichée " + z(f.from).toFixed(2) + " mm dans Bambu Studio) : passer au ";
     s += f.n + " " + f.c.toUpperCase() + "  (TD " + (f.td || tdOf(f.c)) + " mm)\r\n";
@@ -2252,10 +2416,14 @@ document.addEventListener("pointerdown", e => { if (!pop.classList.contains("hid
 let qcv = null;
 function buildQuantCanvas() {
   if (!S.img || !S.labels) return;
-  if (isGradient() && S.grad.map && S.grad.cols) {      // aperçu du dégradé imprimé
+  if (isGradient() && S.grad.compare) {                 // comparaison : la photo retouchée
     qcv = qcv || document.createElement("canvas"); qcv.width = S.img.w; qcv.height = S.img.h;
-    const cx = qcv.getContext("2d"), id = cx.createImageData(S.img.w, S.img.h), d = id.data, m = S.grad.map, C = S.grad.cols, a = S.img.rgba;
-    for (let i = 0; i < m.length; i++) { const c = C[m[i]]; if (!c) continue; d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = a[i * 4 + 3] < 128 ? 0 : 255; }
+    const cx = qcv.getContext("2d"), id = cx.createImageData(S.img.w, S.img.h); id.data.set(gradRGBA()); cx.putImageData(id, 0, 0); return;
+  }
+  if (isGradient() && S.grad.cells && S.grad.cols) {   // aperçu du dégradé imprimé, cellule par cellule
+    const G = S.grad.cells; qcv = qcv || document.createElement("canvas"); qcv.width = G.gw; qcv.height = G.gh;
+    const cx = qcv.getContext("2d"), id = cx.createImageData(G.gw, G.gh), d = id.data, C = S.grad.cols;
+    for (let i = 0; i < G.lev.length; i++) { const c = C[G.lev[i]]; if (!c || !G.alpha[i]) continue; d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
     cx.putImageData(id, 0, 0); return;
   }
   qcv = qcv || document.createElement("canvas");
@@ -2432,7 +2600,7 @@ async function runContour() {
   finally { contourBusy = false; if (contourAgain) { contourAgain = false; scheduleContour(); } }
 }
 function draw2D() {
-  scheduleContour();
+  scheduleContour(); if (typeof scheduleGrad === "function") scheduleGrad();
   if (pending2D) return;
   pending2D = requestAnimationFrame(() => { pending2D = 0; draw2DNow(); });
 }
@@ -2892,7 +3060,7 @@ function geomKey() {
   const r = S.rect;
   return [S.labVer, S.src, S.pieces.map(p => p.id + ":" + p.spin).join(","), S.img ? 1 : 0, r.cx.toFixed(2), r.cy.toFixed(2), r.w.toFixed(2), r.rot.toFixed(4), $("res").value,
     S.texts.map(t => [t.text, t.font, t.size.toFixed(2), t.cx.toFixed(2), t.cy.toFixed(2), t.rot.toFixed(3)].join("~")).join("§"),
-    isGradient() && S.grad.stack ? JSON.stringify(S.grad.stack.map(s => [s.c, s.from, s.td])) + $("smooth").checked : ""].join("|");
+    isGradient() && S.grad.stack ? JSON.stringify([S.grad.stack.map(s => [s.c, s.from, s.td]), gradAdj(), gradLight(), !!S.grad.dither]) + $("smooth").checked : ""].join("|");
 }
 function invalidateGeom() {
   const fresh = S.gen && S.genKey === geomKey();
@@ -2902,8 +3070,28 @@ function invalidateGeom() {
 }
 $("res").onchange = invalidateGeom;
 try { if (localStorage.getItem("atelier-nettoyage") === "0") $("cleanFine").checked = false; } catch (e) { }
+{
+  const adjIds = { gBri: "bri", gCon: "con", gSat: "sat", gGam: "gam", gSharp: "sharp" };
+  const showAdj = () => { const a = gradAdj(); for (const [id, k] of Object.entries(adjIds)) { $(id).value = a[k]; $(id).nextElementSibling.textContent = k === "gam" ? (+a[k]).toFixed(2) : (a[k] > 0 ? "+" : "") + a[k]; } };
+  let adjT = 0;
+  let reoptT = 0;
+  for (const [id, k] of Object.entries(adjIds)) $(id).oninput = () => {
+    gradAdj()[k] = +$(id).value; showAdj(); clearTimeout(adjT); clearTimeout(reoptT);
+    adjT = setTimeout(() => { gradRefresh(); markChange(); }, 150);
+    reoptT = setTimeout(() => { if (S.img) gradRefresh({ optimize: true, budget: 900 }); }, 900);     // les couleurs suivent la retouche
+  };
+  $("gAdjReset").onclick = () => { S.grad.adj = { bri: 0, con: 0, sat: 0, gam: 1, sharp: 0 }; showAdj(); gradRefresh(); markChange(); };
+  window.gradShowAdj = showAdj; showAdj();
+  $("gLight").onchange = () => { S.grad.light = $("gLight").value; if (S.img) gradRefresh({ optimize: true }).then(markChange); else gradRefresh(); };
+  $("gDither").onchange = () => { S.grad.dither = $("gDither").checked; gradRefresh(); markChange(); };
+  const cmp = on => { if (!isGradient() || !S.img) return; S.grad.compare = on; buildQuantCanvas(); draw2D(); };
+  $("gCompare").addEventListener("pointerdown", () => cmp(true));
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) $("gCompare").addEventListener(ev, () => { if (S.grad.compare) cmp(false); });
+}
 $("gAuto").onclick = () => { if (!S.img) { $("gMsg").textContent = "Ajoute d'abord une photo."; return; } gradRefresh({ optimize: true }).then(markChange); };
 $("gMax").onchange = () => { if (S.img) gradRefresh({ optimize: true }); };
+$("gSwaps").onchange = () => { if (S.img) gradRefresh({ optimize: true }); };
+$("gFree").onchange = () => { if (S.img) gradRefresh({ optimize: true }); };
 $("gAddB").onclick = () => { const l = gradLibrary(); l.push({ n: $("gAddN").value.trim() || $("gAddC").value, c: $("gAddC").value, on: true }); saveGradLibrary(l); $("gAddN").value = ""; renderGradBox(); };
 $("gAddBambu").innerHTML = '<option value="">Choisir un filament Bambu…</option>' + Object.entries(BAMBU_COLORS).map(([type, cols]) => '<optgroup label="' + type + '">' + cols.map(([n, c]) => '<option value="' + c + '|' + type + ' ' + n + '">' + n + "</option>").join("") + "</optgroup>").join("");
 $("gAddBambuB").onclick = () => { const v = $("gAddBambu").value; if (!v) return; const [c, n] = v.split("|"); const l = gradLibrary(); if (!l.some(f => f.c.toLowerCase() === c.toLowerCase())) l.push({ n, c: c.toLowerCase(), on: true }); saveGradLibrary(l); $("gAddBambu").value = ""; renderGradBox(); };
@@ -3237,6 +3425,7 @@ function lightState() {
     demo: ["dL", "dW", "dT", "dR", "dC"].map(id => +$(id).value),
     obj: JSON.parse(JSON.stringify(S.objParams)),
     grad: S.grad.stack ? S.grad.stack.map(s => ({ n: s.n, c: s.c, from: s.from })) : null,
+    gradOpt: { adj: { ...gradAdj() }, light: gradLight(), dither: !!S.grad.dither },
     rect: { ...S.rect }, baseColor: S.baseColor,
     slots: S.slots.map(x => ({ color: x.color, merge: x.merge })),
     texts: S.texts.map(t => ({ id: t.id, text: t.text, font: t.font, size: t.size, color: t.color, cx: t.cx, cy: t.cy, rot: t.rot })),
@@ -3268,6 +3457,7 @@ async function restore(snap) {
     const objChanged = JSON.stringify(L.obj || {}) !== JSON.stringify(S.objParams);
     S.objParams = JSON.parse(JSON.stringify(L.obj || {}));
     if (L.grad) S.grad.stack = L.grad.map(s => ({ ...s }));
+    if (L.gradOpt) { S.grad.adj = { ...L.gradOpt.adj }; S.grad.light = L.gradOpt.light; S.grad.dither = L.gradOpt.dither; }
     if (L.src !== S.src || L.spin !== S.spin || objChanged) { S.keepRect = true; await selectSource(L.src, L.spin); }
     S.img = snap.img; S.centers = snap.centers; S.labels = snap.labels; S.labVer = snap.labVer;
     S.slots = L.slots.map(x => ({ ...x })); S.baseColor = L.baseColor; tint = null;
