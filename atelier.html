@@ -1554,7 +1554,7 @@ function gradParams() { return objParams(OBJECTS[S.src.slice(4)]); }
 function gradStack() { return S.grad.stack; }
 const gradLight = () => S.grad.light || "front";
 // recalcule l'aperçu (cellules + image simulée) ; lance la recherche au besoin
-let gradBusy = false;
+let gradBusy = false, gradAgain = null;
 async function gradRefresh(opts) {
   opts = opts || {};
   if (!isGradient()) return;
@@ -1562,20 +1562,24 @@ async function gradRefresh(opts) {
   if (!S.grad.stack || opts.optimize) {
     if (!S.img) { S.grad.stack = S.grad.stack || defaultStack(p); }
     else {
-      if (gradBusy) return; gradBusy = true;
+      if (gradBusy) { gradAgain = opts; return; } gradBusy = true;
+      // pendant la recherche, on montre déjà la photo (sinon l'aperçu reste vide)
+      if (!S.grad.cells || S.grad.cellsImg !== S.img.id) { S.grad.cells = null; buildQuantCanvas(); draw2D(); }
       try {
         $("gMsg").textContent = "Recherche des meilleures couleurs…";
         const r = await gradOptimize(p, +$("gMax").value, gradLight(), m => { $("gMsg").textContent = "Recherche : " + m + "…"; }, opts.budget || +$("gEffort").value, +$("gSwaps").value, $("gFree").checked);
         S.grad.stack = r.stack; S.grad.err = r.err;
       } catch (e) { $("gMsg").textContent = e.message; }
       finally { gradBusy = false; }
+      if (gradAgain) { const o = gradAgain; gradAgain = null; return gradRefresh(o); }
     }
   }
+  if (!S.grad.stack) S.grad.stack = defaultStack(p);
   const st = S.grad.stack; st[0].from = 1;
   for (let j = 1; j < st.length; j++) st[j].from = Math.min(lv.Lm, Math.max(st[j - 1].from + 1, st[j].from, lv.Lb + 1));
   for (const s of st) s.td = tdOf(s.c);
   if (S.img) {
-    S.grad.cells = gradCells(st, p, { light: gradLight(), dither: !!S.grad.dither, smooth: $("smooth").checked });
+    S.grad.cells = gradCells(st, p, { light: gradLight(), dither: !!S.grad.dither, smooth: $("smooth").checked }); S.grad.cellsImg = S.img.id;
     if (!opts.optimize) { const smp = gradSamples(p, 2500); S.grad.err = Math.sqrt(stackError(st, p, smp, gradLight())); }
   } else S.grad.cells = null;
   S.grad.cellKey = gradCellSig();
@@ -2416,7 +2420,7 @@ document.addEventListener("pointerdown", e => { if (!pop.classList.contains("hid
 let qcv = null;
 function buildQuantCanvas() {
   if (!S.img || !S.labels) return;
-  if (isGradient() && S.grad.compare) {                 // comparaison : la photo retouchée
+  if (isGradient() && (S.grad.compare || !S.grad.cells)) { // comparaison, ou calcul en cours : la photo retouchée
     qcv = qcv || document.createElement("canvas"); qcv.width = S.img.w; qcv.height = S.img.h;
     const cx = qcv.getContext("2d"), id = cx.createImageData(S.img.w, S.img.h); id.data.set(gradRGBA()); cx.putImageData(id, 0, 0); return;
   }
@@ -2604,6 +2608,7 @@ function draw2D() {
   if (pending2D) return;
   pending2D = requestAnimationFrame(() => { pending2D = 0; draw2DNow(); });
 }
+function lumOfCss(c) { const m = /#([0-9a-f]{6})/i.exec(c || "") || [0, "000000"]; const v = parseInt(m[1], 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; }
 const sx = x => view.ox + x * view.s, sy = y => view.oy - y * view.s;
 function draw2DNow() {
   if (!$("v2d").classList.contains("on")) return;
@@ -2634,7 +2639,8 @@ function draw2DNow() {
     const tc = tint.getContext("2d"); tc.drawImage(silBuilt, 0, 0); tc.globalCompositeOperation = "source-in";
     tc.fillStyle = S.baseColor; tc.fillRect(0, 0, W, H);
   }
-  ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 30 * dpr; ctx.drawImage(tint, 0, 0); ctx.restore();
+  const darkStage = lumOfCss(cssVar("--stage")) < 0.35;
+  ctx.save(); ctx.shadowColor = darkStage ? "rgba(255,255,255,.22)" : "rgba(0,0,0,.6)"; ctx.shadowBlur = (darkStage ? 14 : 30) * dpr; ctx.drawImage(tint, 0, 0); ctx.restore();
   // image + textes, découpés à la forme des coques
   tmp2D = tmp2D || document.createElement("canvas");
   const tmp = tmp2D; tmp.width = W; tmp.height = H;
@@ -2662,6 +2668,11 @@ function draw2DNow() {
   };
   if (S.img) outline(S.rect.cx, S.rect.cy, S.rect.w, S.rect.h, S.rect.rot, S.sel === "img" ? "#6ea0ff" : "#6ea0ff55");
   for (const t of S.texts) if (t._m && S.sel === t.id) outline(t.cx, t.cy, t._m.wmm, t._m.hmm, t.rot, "#ffb547");
+  if (isGradient() && gradBusy) {
+    const m = "Calcul des couleurs en cours…"; ctx.save(); ctx.font = (600 * 1) + " " + 14 * dpr + "px system-ui, sans-serif";
+    const w = ctx.measureText(m).width + 28 * dpr; ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(W / 2 - w / 2, 18 * dpr, w, 34 * dpr);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(m, W / 2, 35 * dpr); ctx.restore();
+  }
   $("ov2d").textContent = (S.pieces.length > 1 ? (S.src.startsWith("obj:") ? "Plaque entière, " + S.pieces.length + " morceaux, " : "Côté entier, console debout, ") : "Vue de dessus, ") + realSize(S.pieces, [fw, fh])[0].toFixed(0) + " × " + realSize(S.pieces, [fw, fh])[1].toFixed(0) + " mm. " +
     (S.img || S.texts.length ? "Glisse pour déplacer, molette pour redimensionner." : "Ajoute une image pour commencer.");
 }
