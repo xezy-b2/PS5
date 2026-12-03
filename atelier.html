@@ -236,10 +236,12 @@
   .gRow .gLine{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
   .gRow .gFrom,.gRow .gTD{font-size:12px;color:var(--muted)}
   .gRow input[type=number]{width:58px}
-  .gRow .del{grid-column:2;justify-self:end;margin-top:-24px}
+  .gRow{position:relative}.gRow .del{position:absolute;top:9px;right:8px}
+  .gRow:has(.del) select{width:calc(100% - 26px)}
   .gLib{display:flex;flex-wrap:wrap;gap:6px}
   .gChip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);border-radius:20px;padding:2px 8px 2px 4px;font-size:12px}
   .gChip .swatch{width:14px;height:14px;border-radius:50%}
+  .gChip{cursor:pointer}.gChip.off{opacity:.4;text-decoration:line-through}
   .gChip button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 0 0 2px}
   .gAdd{display:flex;gap:6px;margin-top:8px}.gAdd input:not([type=color]){flex:1;min-width:0}
   .objsel .new{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
@@ -439,10 +441,11 @@
       <div id="gStack" class="gStack"></div>
       <div class="hint" id="gSum"></div>
       <div class="hint" id="gMsg"></div>
-      <div class="row" style="margin-top:12px"><b>Filaments disponibles</b></div>
+      <div class="row" style="margin-top:12px"><b>Mes couleurs</b></div>
+      <p class="hint" style="margin-top:0">Les filaments que la recherche peut utiliser. Clique une couleur pour l'exclure ou la réactiver.</p>
       <div id="gLib" class="gLib"></div>
-      <p class="hint hidden" id="gAmsNote">Ce sont les bobines de ton AMS. <a href="compte.html#ams">Modifier</a></p>
-      <div class="gAdd" id="gAddRow"><input type="color" id="gAddC" value="#2a5caa" aria-label="Couleur"><input id="gAddN" placeholder="Nom (ex. Bleu cobalt)"><button class="btn" id="gAddB">Ajouter</button></div>
+      <div class="gAdd"><select id="gAddBambu" aria-label="Filament Bambu"></select><button class="btn" id="gAddBambuB">Ajouter</button></div>
+      <div class="gAdd"><input type="color" id="gAddC" value="#2a5caa" aria-label="Couleur"><input id="gAddN" placeholder="Autre couleur : nom"><button class="btn" id="gAddB">Ajouter</button></div>
       <details class="hint" style="margin-top:8px"><summary>Mesurer la transparence (TD) d'un filament</summary>Imprime une petite plaque en escalier (0,2 / 0,4 / 0,6… mm) avec ce filament et pose-la sur une lampe de téléphone : la TD est l'épaisseur de la première marche qui ne laisse plus passer de lumière. Plus elle est grande, plus le filament est translucide. Entre-la dans la colonne TD : elle est retenue pour ce filament.</details>
     </div>
     <div id="colorStd">
@@ -1283,13 +1286,12 @@ function tdOf(hx) {
   return defaultTD(hx);
 }
 function setTD(hx, v) { try { const m = JSON.parse(localStorage.getItem("filamorph-td") || "{}"); m[hx.toLowerCase()] = v; localStorage.setItem("filamorph-td", JSON.stringify(m)); } catch (e) { } }
-// filaments disponibles : ceux de l'AMS enregistré, sinon la liste de l'atelier (modifiable)
+// filaments du dégradé : la liste choisie par l'utilisateur (ajout, retrait, activation)
 function gradLibrary() {
-  const ams = typeof amsPalette === "function" ? amsPalette() : [];
-  if (ams.length) { const seen = new Set(); return ams.filter(a => !seen.has(a.c) && seen.add(a.c)).map(a => ({ n: a.n || bambuName(a.c) || a.c, c: a.c, ams: a.id })); }
   try { const l = JSON.parse(localStorage.getItem("filamorph-grad-lib") || "null"); if (Array.isArray(l) && l.length) return l; } catch (e) { }
-  return GRAD_LIB_DEFAULT.slice();
+  return GRAD_LIB_DEFAULT.map(f => ({ ...f, on: true }));
 }
+const gradAvailable = () => gradLibrary().filter(f => f.on !== false);
 function saveGradLibrary(l) { try { localStorage.setItem("filamorph-grad-lib", JSON.stringify(l)); } catch (e) { } }
 
 // couches : la 1re fait p.first mm, les suivantes p.lh mm ; Lb = dernière couche du socle,
@@ -1334,8 +1336,8 @@ function stackError(stack, p, samples) {
 }
 // cherche les filaments, leur ordre et les couches de changement qui collent le mieux à l'image
 async function gradOptimize(p, maxColors, onMsg) {
-  const lib = gradLibrary().map(f => ({ n: f.n, c: f.c, td: tdOf(f.c) })).sort((a, b) => lumOf(a.c) - lumOf(b.c));
-  if (lib.length < 2) throw new Error("Il faut au moins 2 filaments disponibles.");
+  const lib = gradAvailable().map(f => ({ n: f.n, c: f.c, td: tdOf(f.c) })).sort((a, b) => lumOf(a.c) - lumOf(b.c));
+  if (lib.length < 2) throw new Error("Coche au moins 2 filaments dans tes couleurs.");
   const samples = gradSamples(2200), lv = gradLevels(p), span = lv.Lm - lv.Lb;
   const K = Math.max(2, Math.min(maxColors, lib.length, span));
   const subsets = [], pick = (start, cur) => {
@@ -1430,7 +1432,8 @@ async function gradRefresh(opts) {
   if (document.querySelector('.tabs button[data-t="v3d"]').classList.contains("on")) show3DPieces();
 }
 function defaultStack(p) {
-  const lib = gradLibrary().map(f => ({ n: f.n, c: f.c, td: tdOf(f.c) })).sort((a, b) => lumOf(a.c) - lumOf(b.c)), lv = gradLevels(p);
+  let lib = gradAvailable(); if (lib.length < 2) lib = gradLibrary();
+  lib = lib.map(f => ({ n: f.n, c: f.c, td: tdOf(f.c) })).sort((a, b) => lumOf(a.c) - lumOf(b.c)); const lv = gradLevels(p);
   const pickIdx = lib.length <= 3 ? lib.map((_, i) => i) : [0, Math.round((lib.length - 1) / 2), lib.length - 1];
   return pickIdx.map((i, j) => ({ ...lib[i], from: j === 0 ? 1 : lv.Lb + 1 + Math.round((j - 1) * (lv.Lm - lv.Lb) / Math.max(1, pickIdx.length - 1)) }));
 }
@@ -1457,16 +1460,16 @@ function renderGradBox() {
     (p.b > 0 ? ", cadre à " + lv.z(lv.Lf).toFixed(2).replace(".", ",") + " mm" : "") + " · " + lv.Lf + " couches · " + n + " changement" + (n > 1 ? "s" : "") + " de filament" +
     (S.grad.err ? " · écart moyen avec l'image : " + S.grad.err.toFixed(1).replace(".", ",") + " (ΔE)" : "");
   $("gMsg").textContent = gradientNoteText();
-  // filaments disponibles
+  // mes couleurs : clic = utiliser ou non pour la recherche, ✕ = retirer
   const chips = $("gLib"); chips.innerHTML = "";
-  const ams = typeof amsPalette === "function" && amsPalette().length;
   lib.forEach((f, i) => {
-    const b = document.createElement("span"); b.className = "gChip"; b.innerHTML = '<span class="swatch" style="background:' + f.c + '"></span>' + f.n + (ams ? "" : ' <button title="Retirer">✕</button>');
-    const x = b.querySelector("button"); if (x) x.onclick = () => { const l = gradLibrary(); l.splice(i, 1); saveGradLibrary(l); renderGradBox(); };
+    const b = document.createElement("span"); b.className = "gChip" + (f.on === false ? " off" : "");
+    b.title = f.on === false ? "Non utilisé par la recherche automatique : clique pour l'activer" : "Utilisé par la recherche automatique : clique pour l'exclure";
+    b.innerHTML = '<span class="swatch" style="background:' + f.c + '"></span>' + f.n + ' <button title="Retirer de mes couleurs">✕</button>';
+    b.onclick = e => { if (e.target.tagName === "BUTTON") return; const l = gradLibrary(); l[i].on = l[i].on === false; saveGradLibrary(l); renderGradBox(); };
+    b.querySelector("button").onclick = () => { const l = gradLibrary(); l.splice(i, 1); saveGradLibrary(l.length ? l : [{ n: "Noir", c: "#111111", on: true }]); renderGradBox(); };
     chips.appendChild(b);
   });
-  $("gAddRow").classList.toggle("hidden", !!ams);
-  $("gAmsNote").classList.toggle("hidden", !ams);
 }
 function gradientNoteText() {
   if (!S.img) return "Ajoute une photo : l'atelier choisira les filaments et les couches de changement.";
@@ -2901,7 +2904,9 @@ $("res").onchange = invalidateGeom;
 try { if (localStorage.getItem("atelier-nettoyage") === "0") $("cleanFine").checked = false; } catch (e) { }
 $("gAuto").onclick = () => { if (!S.img) { $("gMsg").textContent = "Ajoute d'abord une photo."; return; } gradRefresh({ optimize: true }).then(markChange); };
 $("gMax").onchange = () => { if (S.img) gradRefresh({ optimize: true }); };
-$("gAddB").onclick = () => { const l = gradLibrary(); l.push({ n: $("gAddN").value.trim() || $("gAddC").value, c: $("gAddC").value }); saveGradLibrary(l); $("gAddN").value = ""; renderGradBox(); };
+$("gAddB").onclick = () => { const l = gradLibrary(); l.push({ n: $("gAddN").value.trim() || $("gAddC").value, c: $("gAddC").value, on: true }); saveGradLibrary(l); $("gAddN").value = ""; renderGradBox(); };
+$("gAddBambu").innerHTML = '<option value="">Choisir un filament Bambu…</option>' + Object.entries(BAMBU_COLORS).map(([type, cols]) => '<optgroup label="' + type + '">' + cols.map(([n, c]) => '<option value="' + c + '|' + type + ' ' + n + '">' + n + "</option>").join("") + "</optgroup>").join("");
+$("gAddBambuB").onclick = () => { const v = $("gAddBambu").value; if (!v) return; const [c, n] = v.split("|"); const l = gradLibrary(); if (!l.some(f => f.c.toLowerCase() === c.toLowerCase())) l.push({ n, c: c.toLowerCase(), on: true }); saveGradLibrary(l); $("gAddBambu").value = ""; renderGradBox(); };
 $("cleanFine").onchange = () => { try { localStorage.setItem("atelier-nettoyage", $("cleanFine").checked ? "1" : "0"); } catch (e) { } if (S.gen) { S.genKey = ""; } invalidateGeom(); };
 $("mode").onchange = () => markChange();
 function repaintIfPossible() {
