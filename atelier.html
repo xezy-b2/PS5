@@ -229,6 +229,19 @@
   .objsel button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
   .objsel button:hover{border-color:var(--faint);color:var(--ink)}
   .objsel button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;color:var(--ink);background:var(--sel)}
+  .gStack{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+  .gRow{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;align-items:center;border:1px solid var(--line2);border-radius:8px;padding:6px 8px}
+  .gRow .swatch{width:20px;height:20px;border-radius:5px;border:1px solid var(--line2)}
+  .gRow select{width:100%}
+  .gRow .gLine{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+  .gRow .gFrom,.gRow .gTD{font-size:12px;color:var(--muted)}
+  .gRow input[type=number]{width:58px}
+  .gRow .del{grid-column:2;justify-self:end;margin-top:-24px}
+  .gLib{display:flex;flex-wrap:wrap;gap:6px}
+  .gChip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);border-radius:20px;padding:2px 8px 2px 4px;font-size:12px}
+  .gChip .swatch{width:14px;height:14px;border-radius:50%}
+  .gChip button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 0 0 2px}
+  .gAdd{display:flex;gap:6px;margin-top:8px}.gAdd input:not([type=color]){flex:1;min-width:0}
   .objsel .new{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
   #objFields select{width:100%}
   .consel{display:flex;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:3px;margin-bottom:12px}
@@ -346,7 +359,7 @@
 <aside id="settings">
   <section class="step">
     <span class="n">1</span><h2>Choisis l'objet</h2>
-    <div class="objsel" id="consoleSel" role="group" aria-label="Objet"><button data-c="slim" class="on"><svg viewBox="0 0 24 24"><path d="M8 3.5h7.5l1 1V19.5l-1 1H8z"/><path d="M16.5 6c1.6.6 2 2.4 2 6s-.4 5.4-2 6"/></svg><span>PS5 Slim</span></button><button data-c="std"><svg viewBox="0 0 24 24"><path d="M7.5 3h9v18h-9z"/><path d="M10 3v18M14 3v18"/></svg><span>PS5 standard</span></button><button data-c="sousverre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="6"/></svg><span>Sous-verre</span><span class="new">nouveau</span></button><button data-c="porte-cle"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="13" rx="3.5"/><circle cx="12" cy="11.5" r="1.3"/><path d="M12 8V5.5a2.2 2.2 0 1 1 0-.1"/></svg><span>Porte-clés</span><span class="new">nouveau</span></button><button data-c="plaque"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M12 7v3.2h1.6v3.6H12V17"/></svg><span>Plaque, enseigne</span><span class="new">nouveau</span></button><button data-c="dock"><svg viewBox="0 0 24 24"><path d="M4 9h16v10.5H4z"/><path d="M7 9V6.5h10V9"/></svg><span>Dock Switch 2</span><span class="new">nouveau</span></button><button data-c="autre"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Autre</span></button></div>
+    <div class="objsel" id="consoleSel" role="group" aria-label="Objet"><button data-c="slim" class="on"><svg viewBox="0 0 24 24"><path d="M8 3.5h7.5l1 1V19.5l-1 1H8z"/><path d="M16.5 6c1.6.6 2 2.4 2 6s-.4 5.4-2 6"/></svg><span>PS5 Slim</span></button><button data-c="std"><svg viewBox="0 0 24 24"><path d="M7.5 3h9v18h-9z"/><path d="M10 3v18M14 3v18"/></svg><span>PS5 standard</span></button><button data-c="sousverre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="6"/></svg><span>Sous-verre</span><span class="new">nouveau</span></button><button data-c="porte-cle"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="13" rx="3.5"/><circle cx="12" cy="11.5" r="1.3"/><path d="M12 8V5.5a2.2 2.2 0 1 1 0-.1"/></svg><span>Porte-clés</span><span class="new">nouveau</span></button><button data-c="plaque"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M12 7v3.2h1.6v3.6H12V17"/></svg><span>Plaque, enseigne</span><span class="new">nouveau</span></button><button data-c="dock"><svg viewBox="0 0 24 24"><path d="M4 9h16v10.5H4z"/><path d="M7 9V6.5h10V9"/></svg><span>Dock Switch 2</span><span class="new">nouveau</span></button><button data-c="cadre"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="6.5" y="7.5" width="11" height="9"/><path d="M6.5 15l3.5-3.5 2.5 2.5 2-2 3 3"/></svg><span>Cadre en dégradé</span><span class="new">nouveau</span></button><button data-c="autre"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Autre</span></button></div>
     <div class="parts" id="parts">
       <div class="grp" data-console="slim">Un côté entier, une seule image pour le haut et le bas</div>
       <button data-console="slim" data-v="side:logo" class="on"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M2 2H24V15L2 19Z"/><path class="pk-on" d="M2 21L24 17V38H2Z"/></svg><span><b>Côté logo PS</b><small>218 × 357 mm</small></span></button>
@@ -380,6 +393,8 @@
       <button data-console="plaque" class="hidden" data-v="obj:pl-ovale"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><ellipse class="pk-on" cx="13" cy="20" rx="12" ry="8"/></svg><span><b>Ovale</b><small>Une pièce, 250 mm max.</small></span></button>
       <div class="grp hidden" data-console="dock">Façade du dock</div>
       <button data-console="dock" class="hidden" data-v="obj:dock2"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-on" d="M1 29V17a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v12z"/></svg><span><b>Façade clipsable</b><small>S'emboîte, sans colle, contour libre</small></span></button>
+      <div class="grp hidden" data-console="cadre">Photo en relief, couleurs par couches</div>
+      <button data-console="cadre" class="hidden" data-v="obj:cadre"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="1" y="10" width="24" height="20" rx="1.5"/></svg><span><b>Cadre rectangulaire</b><small>Photo en relief, 150 × 100 mm</small></span></button>
       <div class="grp hidden" data-console="autre">Autre</div>
       <button data-console="autre" class="hidden" data-v="demo"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><rect class="pk-on" x="2" y="8" width="22" height="24" rx="4"/></svg><span><b>Plaque test</b><small>Sur mesure</small></span></button>
       <button data-console="autre" class="hidden" data-v="stl"><svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><path class="pk-off" d="M4 6h12l6 6v22H4z"/><path class="pk-on" d="M8 22l5-5 5 5h-3v6h-4v-6z"/></svg><span><b>Mon STL</b><small>Importer</small></span></button>
@@ -417,6 +432,20 @@
 
   <section class="step">
     <span class="n">3</span><h2>Règle les couleurs</h2>
+    <div id="gradBox" class="hidden">
+      <p class="hint" style="margin-top:0">L'image devient un relief : on change de filament à certaines couches, et la transparence des filaments mélange les teintes.</p>
+      <div class="row"><label for="gMax">Filaments au maximum</label><select id="gMax"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div>
+      <button class="btn primary" id="gAuto" style="width:100%;margin:8px 0">Choisir automatiquement filaments et couches</button>
+      <div id="gStack" class="gStack"></div>
+      <div class="hint" id="gSum"></div>
+      <div class="hint" id="gMsg"></div>
+      <div class="row" style="margin-top:12px"><b>Filaments disponibles</b></div>
+      <div id="gLib" class="gLib"></div>
+      <p class="hint hidden" id="gAmsNote">Ce sont les bobines de ton AMS. <a href="compte.html#ams">Modifier</a></p>
+      <div class="gAdd" id="gAddRow"><input type="color" id="gAddC" value="#2a5caa" aria-label="Couleur"><input id="gAddN" placeholder="Nom (ex. Bleu cobalt)"><button class="btn" id="gAddB">Ajouter</button></div>
+      <details class="hint" style="margin-top:8px"><summary>Mesurer la transparence (TD) d'un filament</summary>Imprime une petite plaque en escalier (0,2 / 0,4 / 0,6… mm) avec ce filament et pose-la sur une lampe de téléphone : la TD est l'épaisseur de la première marche qui ne laisse plus passer de lumière. Plus elle est grande, plus le filament est translucide. Entre-la dans la colonne TD : elle est retenue pour ce filament.</details>
+    </div>
+    <div id="colorStd">
     <div class="row"><label for="k">Couleurs de l'image</label><span class="val" id="kVal">4</span></div>
     <input type="range" id="k" min="1" max="7" value="4">
     <div class="row"><label for="smooth">Lisser les petits détails</label><input type="checkbox" id="smooth" checked></div>
@@ -432,6 +461,8 @@
       <button class="btn primary" id="amsUse">Utiliser mon AMS</button>
       <label class="amsauto hidden" id="amsAutoRow"><input type="checkbox" id="amsAuto"> Appliquer automatiquement à chaque nouvelle image</label>
     </div>
+    </div>
+    <div class="row" id="gSmoothRow"></div>
   </section>
 
   <section class="step">
@@ -945,7 +976,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 // État
 // =====================================================================================
 const S = {
-  src: "side:logo", rawSTL: null, objParams: {}, stlName: "", face: "+Z", spin: 0,
+  src: "side:logo", rawSTL: null, objParams: {}, grad: { stack: null, map: null, cols: null, err: 0 }, stlName: "", face: "+Z", spin: 0,
   pieces: [],                       // coques de l'espace de travail : {id, name, base, k, t:[x,y], spin}
   frame: [200, 200],                // taille du cadre de travail (mm)
   img: null, centers: [], labels: null, labVer: 0, slots: [],
@@ -1227,6 +1258,307 @@ function plaqueTiles(L, H, R, maxTile) {
 }
 
 
+// =====================================================================================
+// Mode dégradé (cadres) : l'image devient un relief imprimé en couches fines ; on change de
+// filament à certaines couches et la transparence des filaments mélange les teintes.
+// =====================================================================================
+const GRAD_LIB_DEFAULT = [
+  { n: "Noir", c: "#111111" }, { n: "Gris foncé", c: "#4a4d50" }, { n: "Gris", c: "#9b9ea0" }, { n: "Blanc", c: "#f4f4f2" },
+  { n: "Jaune", c: "#f7d959" }, { n: "Rouge", c: "#de4343" }, { n: "Bleu", c: "#2a5caa" }, { n: "Marron", c: "#7d6556" }, { n: "Rose", c: "#e8afcf" },
+];
+const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+const unlin = v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
+function labOf(r, g, b) {
+  const R = lin(r), G = lin(g), B = lin(b);
+  let x = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047, y = R * 0.2126 + G * 0.7152 + B * 0.0722, z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  x = f(x); y = f(y); z = f(z);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const lumOf = hx => { const c = hexRGB(hx); return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); };
+// transparence par défaut : distance (mm) à partir de laquelle le filament devient opaque (plus clair = plus translucide)
+const defaultTD = hx => Math.round((0.5 + 2.6 * Math.sqrt(lumOf(hx))) * 10) / 10;
+function tdOf(hx) {
+  try { const m = JSON.parse(localStorage.getItem("filamorph-td") || "{}"); if (m[hx.toLowerCase()] > 0) return m[hx.toLowerCase()]; } catch (e) { }
+  return defaultTD(hx);
+}
+function setTD(hx, v) { try { const m = JSON.parse(localStorage.getItem("filamorph-td") || "{}"); m[hx.toLowerCase()] = v; localStorage.setItem("filamorph-td", JSON.stringify(m)); } catch (e) { } }
+// filaments disponibles : ceux de l'AMS enregistré, sinon la liste de l'atelier (modifiable)
+function gradLibrary() {
+  const ams = typeof amsPalette === "function" ? amsPalette() : [];
+  if (ams.length) { const seen = new Set(); return ams.filter(a => !seen.has(a.c) && seen.add(a.c)).map(a => ({ n: a.n || bambuName(a.c) || a.c, c: a.c, ams: a.id })); }
+  try { const l = JSON.parse(localStorage.getItem("filamorph-grad-lib") || "null"); if (Array.isArray(l) && l.length) return l; } catch (e) { }
+  return GRAD_LIB_DEFAULT.slice();
+}
+function saveGradLibrary(l) { try { localStorage.setItem("filamorph-grad-lib", JSON.stringify(l)); } catch (e) { } }
+
+// couches : la 1re fait p.first mm, les suivantes p.lh mm ; Lb = dernière couche du socle,
+// Lm = couche la plus haute du relief, Lf = haut du cadre
+function gradLevels(p) {
+  const Lb = Math.max(1, Math.round((p.base - p.first) / p.lh) + 1), Lm = Lb + Math.max(2, Math.round(p.relief / p.lh));
+  const Lf = p.b > 0 ? Math.max(Lm, Lm + Math.round(p.bh / p.lh)) : Lm;
+  return { Lb, Lm, Lf, z: k => p.first + (k - 1) * p.lh, thick: k => k === 1 ? p.first : p.lh };
+}
+// couleur vue de dessus quand on s'arrête à la couche k (k = 1..upto), modèle de transparence par couches
+function stackColors(stack, p, upto) {
+  const lv = gradLevels(p), out = new Array(upto + 1);
+  const cols = stack.map(s => hexRGB(s.c).map(lin)), td = stack.map(s => Math.max(0.05, s.td || tdOf(s.c)));
+  let C = cols[0].slice(), fi = 0;
+  for (let k = 1; k <= upto; k++) {
+    while (fi + 1 < stack.length && k >= stack[fi + 1].from) fi++;
+    const a = 1 - Math.exp(-3 * lv.thick(k) / td[fi]), F = cols[fi];
+    C = [C[0] * (1 - a) + F[0] * a, C[1] * (1 - a) + F[1] * a, C[2] * (1 - a) + F[2] * a];
+    out[k] = [unlin(C[0]), unlin(C[1]), unlin(C[2])];
+  }
+  return out;
+}
+function filamentAt(stack, k) { let fi = 0; while (fi + 1 < stack.length && k >= stack[fi + 1].from) fi++; return fi; }
+
+// échantillon de l'image (Lab), pour l'optimisation
+function gradSamples(n) {
+  const out = [], d = S.img.rgba, N = S.img.w * S.img.h;
+  let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let t = 0; t < n * 4 && out.length < n; t++) { const i = Math.floor(rnd() * N); if (d[i * 4 + 3] < 128) continue; out.push(labOf(d[i * 4], d[i * 4 + 1], d[i * 4 + 2])); }
+  return out;
+}
+function stackError(stack, p, samples) {
+  const lv = gradLevels(p), cols = stackColors(stack, p, lv.Lm), L = [];
+  for (let k = lv.Lb; k <= lv.Lm; k++) L.push(labOf(cols[k][0], cols[k][1], cols[k][2]));
+  let e = 0;
+  for (const s of samples) {
+    let b = Infinity;
+    for (const c of L) { const d0 = s[0] - c[0], d1 = s[1] - c[1], d2 = s[2] - c[2], v = d0 * d0 + d1 * d1 + d2 * d2; if (v < b) b = v; }
+    e += b;
+  }
+  return e / samples.length;
+}
+// cherche les filaments, leur ordre et les couches de changement qui collent le mieux à l'image
+async function gradOptimize(p, maxColors, onMsg) {
+  const lib = gradLibrary().map(f => ({ n: f.n, c: f.c, td: tdOf(f.c) })).sort((a, b) => lumOf(a.c) - lumOf(b.c));
+  if (lib.length < 2) throw new Error("Il faut au moins 2 filaments disponibles.");
+  const samples = gradSamples(2200), lv = gradLevels(p), span = lv.Lm - lv.Lb;
+  const K = Math.max(2, Math.min(maxColors, lib.length, span));
+  const subsets = [], pick = (start, cur) => {
+    if (cur.length >= 2) subsets.push(cur.slice());
+    if (cur.length === K) return;
+    for (let i = start; i < lib.length; i++) { cur.push(i); pick(i + 1, cur); cur.pop(); }
+  };
+  pick(0, []);
+  let pool = subsets;
+  if (pool.length > 260) pool = pool.filter(s => s[0] === 0);              // trop de choix : on garde le plus foncé en socle
+  const make = idx => idx.map((li, j) => ({ ...lib[li], from: j === 0 ? 1 : lv.Lb + 1 + Math.round((j - 1) * span / (idx.length - 1)) }));
+  const scored = [];
+  for (let s = 0; s < pool.length; s++) {
+    const st = make(pool[s]); scored.push([stackError(st, p, samples), st]);
+    if (s % 20 === 0) { onMsg && onMsg("essai des combinaisons " + Math.round(100 * s / pool.length) + " %"); await tick(); }
+  }
+  scored.sort((a, b) => a[0] - b[0]);
+  let best = null;
+  for (let r = 0; r < Math.min(6, scored.length); r++) {
+    let [err, st] = scored[r];
+    st = st.map(x => ({ ...x }));
+    for (let it = 0; it < 4; it++) {
+      let moved = false;
+      for (let j = 1; j < st.length; j++) {
+        const lo = j === 1 ? lv.Lb + 1 : st[j - 1].from + 1, hi = j === st.length - 1 ? lv.Lm : st[j + 1].from - 1;
+        let bp = st[j].from;
+        for (let q = lo; q <= hi; q++) { st[j].from = q; const e = stackError(st, p, samples); if (e < err - 1e-9) { err = e; bp = q; moved = true; } }
+        st[j].from = bp;
+      }
+      onMsg && onMsg("réglage des hauteurs " + (r + 1) + "/" + Math.min(6, scored.length)); await tick();
+      if (!moved) break;
+    }
+    if (!best || err < best[0]) best = [err, st];
+  }
+  return { stack: best[1], err: Math.sqrt(best[0]) };
+}
+// carte des couches pour chaque pixel de l'image (couleur la plus proche le long du relief)
+function gradLevelMap(stack, p) {
+  const lv = gradLevels(p), cols = stackColors(stack, p, lv.Lm), L = [];
+  for (let k = lv.Lb; k <= lv.Lm; k++) L.push(labOf(cols[k][0], cols[k][1], cols[k][2]));
+  const lut = new Uint8Array(32768).fill(255), d = S.img.rgba, N = S.img.w * S.img.h;
+  let map = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (d[i * 4 + 3] < 128) { map[i] = lv.Lb; continue; }
+    const key = (d[i * 4] >> 3) << 10 | (d[i * 4 + 1] >> 3) << 5 | (d[i * 4 + 2] >> 3);
+    let k = lut[key];
+    if (k === 255) {
+      const s = labOf((d[i * 4] & 248) + 4, (d[i * 4 + 1] & 248) + 4, (d[i * 4 + 2] & 248) + 4);
+      let b = Infinity; k = 0;
+      L.forEach((c, j) => { const v = (s[0] - c[0]) ** 2 + (s[1] - c[1]) ** 2 + (s[2] - c[2]) ** 2; if (v < b) { b = v; k = j; } });
+      lut[key] = k;
+    }
+    map[i] = lv.Lb + k;
+  }
+  if ($("smooth").checked) {                     // médiane 3 × 3 : retire le bruit de hauteur
+    const w = S.img.w, h = S.img.h, o = new Uint8Array(N), win = new Array(9);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = Math.min(w - 1, Math.max(0, x + dx)), yy = Math.min(h - 1, Math.max(0, y + dy)); win[n++] = map[yy * w + xx]; }
+      win.sort((a, b) => a - b); o[y * w + x] = win[4];
+    }
+    map = o;
+  }
+  return map;
+}
+const isGradient = () => S.src.startsWith("obj:") && OBJECTS[S.src.slice(4)] && OBJECTS[S.src.slice(4)].gradient;
+function gradParams() { return objParams(OBJECTS[S.src.slice(4)]); }
+function gradStack() { return S.grad.stack; }
+// recalcule l'aperçu (carte des couches + image simulée) ; lance l'optimisation au besoin
+let gradBusy = false;
+async function gradRefresh(opts) {
+  opts = opts || {};
+  if (!isGradient()) return;
+  const p = gradParams(), lv = gradLevels(p);
+  if (!S.grad.stack || opts.optimize) {
+    if (!S.img) { S.grad.stack = S.grad.stack || defaultStack(p); }
+    else {
+      if (gradBusy) return; gradBusy = true;
+      try { $("gMsg").textContent = "Recherche des meilleures couleurs…"; const r = await gradOptimize(p, +$("gMax").value, m => { $("gMsg").textContent = "Recherche : " + m + "…"; }); S.grad.stack = r.stack; S.grad.err = r.err; }
+      catch (e) { $("gMsg").textContent = e.message; }
+      finally { gradBusy = false; }
+    }
+  }
+  // couches de changement toujours valides pour le relief actuel
+  const st = S.grad.stack; st[0].from = 1;
+  for (let j = 1; j < st.length; j++) st[j].from = Math.min(lv.Lm, Math.max(st[j - 1].from + 1, st[j].from, lv.Lb + 1));
+  for (const s of st) s.td = tdOf(s.c);
+  S.grad.map = S.img ? gradLevelMap(st, p) : null;
+  S.grad.cols = stackColors(st, p, Math.max(lv.Lf, lv.Lm));
+  const fc = S.grad.cols[lv.Lf]; S.baseColor = hex(fc); tint = null;
+  buildQuantCanvas(); renderGradBox(); draw2D(); invalidateGeom();
+  if (document.querySelector('.tabs button[data-t="v3d"]').classList.contains("on")) show3DPieces();
+}
+function defaultStack(p) {
+  const lib = gradLibrary().map(f => ({ n: f.n, c: f.c, td: tdOf(f.c) })).sort((a, b) => lumOf(a.c) - lumOf(b.c)), lv = gradLevels(p);
+  const pickIdx = lib.length <= 3 ? lib.map((_, i) => i) : [0, Math.round((lib.length - 1) / 2), lib.length - 1];
+  return pickIdx.map((i, j) => ({ ...lib[i], from: j === 0 ? 1 : lv.Lb + 1 + Math.round((j - 1) * (lv.Lm - lv.Lb) / Math.max(1, pickIdx.length - 1)) }));
+}
+function renderGradBox() {
+  if (!isGradient()) return;
+  const p = gradParams(), lv = gradLevels(p), st = S.grad.stack || [], lib = gradLibrary(), box = $("gStack");
+  box.innerHTML = "";
+  st.forEach((s, j) => {
+    const row = document.createElement("div"); row.className = "gRow";
+    const sel = '<select class="gF">' + lib.map(f => '<option value="' + f.c + '"' + (f.c.toLowerCase() === s.c.toLowerCase() ? " selected" : "") + ">" + f.n + "</option>").join("") +
+      (lib.some(f => f.c.toLowerCase() === s.c.toLowerCase()) ? "" : '<option value="' + s.c + '" selected>' + (s.n || s.c) + "</option>") + "</select>";
+    row.innerHTML = '<span class="swatch" style="background:' + s.c + '"></span>' + sel + '<div class="gLine">' +
+      (j === 0 ? '<span class="gFrom">socle, dès la couche 1</span>' : '<span class="gFrom">couche <input type="number" class="gL" min="' + (lv.Lb + 1) + '" max="' + lv.Lm + '" value="' + s.from + '"> <small>(' + lv.z(s.from).toFixed(2).replace(".", ",") + ' mm)</small></span>') +
+      '<label class="gTD" title="Distance de transmission : épaisseur (mm) à partir de laquelle le filament ne laisse plus passer la lumière">TD <input type="number" class="gT" min="0.1" max="10" step="0.1" value="' + (s.td || tdOf(s.c)) + '"></label></div>' +
+      (st.length > 2 ? '<button class="del" title="Retirer ce filament">✕</button>' : "");
+    row.querySelector(".gF").onchange = e => { const f = lib.find(x => x.c === e.target.value); s.c = e.target.value; s.n = f ? f.n : s.c; gradChanged(); };
+    const L = row.querySelector(".gL"); if (L) L.onchange = () => { s.from = Math.round(+L.value) || s.from; gradChanged(); };
+    row.querySelector(".gT").onchange = e => { const v = +e.target.value; if (v > 0) setTD(s.c, v); gradChanged(); };
+    const del = row.querySelector(".del"); if (del) del.onclick = () => { st.splice(j, 1); gradChanged(); };
+    box.appendChild(row);
+  });
+  const n = st.length - 1;
+  $("gSum").innerHTML = "Socle " + lv.z(lv.Lb).toFixed(2).replace(".", ",") + " mm, relief jusqu'à " + lv.z(lv.Lm).toFixed(2).replace(".", ",") + " mm" +
+    (p.b > 0 ? ", cadre à " + lv.z(lv.Lf).toFixed(2).replace(".", ",") + " mm" : "") + " · " + lv.Lf + " couches · " + n + " changement" + (n > 1 ? "s" : "") + " de filament" +
+    (S.grad.err ? " · écart moyen avec l'image : " + S.grad.err.toFixed(1).replace(".", ",") + " (ΔE)" : "");
+  $("gMsg").textContent = gradientNoteText();
+  // filaments disponibles
+  const chips = $("gLib"); chips.innerHTML = "";
+  const ams = typeof amsPalette === "function" && amsPalette().length;
+  lib.forEach((f, i) => {
+    const b = document.createElement("span"); b.className = "gChip"; b.innerHTML = '<span class="swatch" style="background:' + f.c + '"></span>' + f.n + (ams ? "" : ' <button title="Retirer">✕</button>');
+    const x = b.querySelector("button"); if (x) x.onclick = () => { const l = gradLibrary(); l.splice(i, 1); saveGradLibrary(l); renderGradBox(); };
+    chips.appendChild(b);
+  });
+  $("gAddRow").classList.toggle("hidden", !!ams);
+  $("gAmsNote").classList.toggle("hidden", !ams);
+}
+function gradientNoteText() {
+  if (!S.img) return "Ajoute une photo : l'atelier choisira les filaments et les couches de changement.";
+  return "Les couches de changement sont réglables à la main ; « Choisir automatiquement » relance la recherche.";
+}
+function gradChanged() { S.grad.err = 0; markChange(); gradRefresh(); }
+
+// relief fermé : surface en grille + parois + dessous
+function makeReliefMesh(p, levelAt) {
+  const lv = gradLevels(p), W = p.l + 2 * p.b, H = p.h + 2 * p.b;
+  let d = p.det; while ((W / d + 1) * (H / d + 1) > 900000) d *= 1.15;
+  const nx = Math.ceil(W / d), ny = Math.ceil(H / d), dx = W / nx, dy = H / ny, nV = (nx + 1) * (ny + 1);
+  const pos = new Float64Array((nV + 2 * (nx + ny)) * 3), lev = new Uint8Array(nV), tri = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const x = -W / 2 + i * dx, y = -H / 2 + j * dy, v = j * (nx + 1) + i;
+    const inImg = Math.abs(x) <= p.l / 2 + 1e-6 && Math.abs(y) <= p.h / 2 + 1e-6;
+    const k = inImg ? levelAt(x, y) : lv.Lf;
+    lev[v] = k; pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = lv.z(k);     // haut de la couche k
+  }
+  const V = (i, j) => j * (nx + 1) + i;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = V(i, j), b = V(i + 1, j), c = V(i + 1, j + 1), e = V(i, j + 1);
+    tri.push(a, b, c, a, c, e);
+  }
+  // anneau du bas (z = 0), dans l'ordre anti-horaire vu de dessus
+  const ringTop = [];
+  for (let i = 0; i <= nx; i++) ringTop.push(V(i, 0));
+  for (let j = 1; j <= ny; j++) ringTop.push(V(nx, j));
+  for (let i = nx - 1; i >= 0; i--) ringTop.push(V(i, ny));
+  for (let j = ny - 1; j >= 1; j--) ringTop.push(V(0, j));
+  const ringBot = ringTop.map((v, q) => { const id = nV + q; pos[id * 3] = pos[v * 3]; pos[id * 3 + 1] = pos[v * 3 + 1]; pos[id * 3 + 2] = 0; return id; });
+  const R = ringTop.length;
+  for (let q = 0; q < R; q++) { const a = ringTop[q], b = ringTop[(q + 1) % R], a0 = ringBot[q], b0 = ringBot[(q + 1) % R]; tri.push(a0, b0, b, a0, b, a); }
+  // dessous : bandes entre les bords gauche et droit, éventails sur les bords haut et bas
+  const B = (i, j) => {                    // sommet du bas pour un point du bord
+    if (j === 0) return ringBot[i];
+    if (i === nx) return ringBot[nx + j];
+    if (j === ny) return ringBot[nx + ny + (nx - i)];
+    return ringBot[2 * nx + ny + (ny - j)];
+  };
+  for (let i = 0; i < nx; i++) tri.push(B(i, 0), B(nx, 1), B(i + 1, 0));
+  tri.push(B(0, 0), B(0, 1), B(nx, 1));
+  for (let j = 1; j < ny - 1; j++) tri.push(B(0, j), B(0, j + 1), B(nx, j + 1), B(0, j), B(nx, j + 1), B(nx, j));
+  tri.push(B(0, ny - 1), B(nx, ny), B(nx, ny - 1));
+  for (let i = nx; i > 0; i--) tri.push(B(0, ny - 1), B(i - 1, ny), B(i, ny));
+  // dessous tourné vers le bas
+  for (let t = nx * ny * 2 + 2 * R; t < tri.length / 3; t++) {
+    const a = tri[t * 3] * 3, b = tri[t * 3 + 1] * 3, c = tri[t * 3 + 2] * 3;
+    const nz = (pos[b] - pos[a]) * (pos[c + 1] - pos[a + 1]) - (pos[b + 1] - pos[a + 1]) * (pos[c] - pos[a]);
+    if (nz > 0) { const q = tri[t * 3 + 1]; tri[t * 3 + 1] = tri[t * 3 + 2]; tri[t * 3 + 2] = q; }
+  }
+  return { pos, tri: Uint32Array.from(tri), lev, nTop: nx * ny * 2, lv };
+}
+async function gradGenerate() {
+  const p = gradParams(), lv = gradLevels(p), st = S.grad.stack, map = S.grad.map, piece = S.pieces[0];
+  const r = S.rect, cs = Math.cos(r.rot), sn = Math.sin(r.rot), texts = S.texts.filter(t => t._m);
+  const levelAt = (x, y) => {
+    for (const t of texts) if (inText(t, x, y)) return lv.Lf;
+    if (!(S.img && map)) return lv.Lb;
+    const ddx = x - r.cx, ddy = y - r.cy, u = (cs * ddx + sn * ddy) / r.w + 0.5, v = 0.5 - (-sn * ddx + cs * ddy) / r.h;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return lv.Lb;
+    return map[Math.floor(v * S.img.h) * S.img.w + Math.floor(u * S.img.w)];
+  };
+  const m = makeReliefMesh(p, levelAt), nT = m.tri.length / 3, ext = new Uint8Array(nT).fill(1), tcol = new Float32Array(nT * 3);
+  const cols = S.grad.cols, top = cols[lv.Lf];
+  for (let t = 0; t < nT; t++) {
+    let c = top;
+    if (t < m.nTop) { const a = m.lev[m.tri[t * 3]], b = m.lev[m.tri[t * 3 + 1]], cc = m.lev[m.tri[t * 3 + 2]]; c = cols[Math.max(a, b, cc)] || top; }
+    tcol[t * 3] = c[0] / 255; tcol[t * 3 + 1] = c[1] / 255; tcol[t * 3 + 2] = c[2] / 255;
+  }
+  const mesh = { pos: m.pos, tri: m.tri };
+  return { piece, mesh, ext, tcol, grad: { stack: st.map(s => ({ ...s })), p: { ...p }, lv: { Lb: lv.Lb, Lm: lv.Lm, Lf: lv.Lf } } };
+}
+// fiche des changements de filament
+function gradSheet(g) {
+  const { stack, p, lv } = g.grad, z = k => k === 1 ? p.first : p.first + (k - 1) * p.lh;
+  let s = "FILAMORPH — CADRE EN DÉGRADÉ\r\n============================\r\n\r\n";
+  s += "Réglages d'impression OBLIGATOIRES dans Bambu Studio (sinon les couleurs tombent mal) :\r\n";
+  s += "  - Hauteur de couche : " + p.lh.toFixed(2) + " mm\r\n  - Hauteur de la première couche : " + p.first.toFixed(2) + " mm\r\n";
+  s += "  - Remplissage : 100 % (ou parois suffisantes) pour que la lumière traverse de façon régulière\r\n  - Imprimer à plat, image vers le haut\r\n\r\n";
+  s += "Hauteur totale : " + z(lv.Lf).toFixed(2) + " mm, " + lv.Lf + " couches.\r\n\r\nFilaments et changements :\r\n";
+  stack.forEach((f, j) => {
+    s += j === 0 ? "  Départ (couche 1) : " : "  Couche " + f.from + " (affichée " + z(f.from).toFixed(2) + " mm dans Bambu Studio) : passer au ";
+    s += f.n + " " + f.c.toUpperCase() + "  (TD " + (f.td || tdOf(f.c)) + " mm)\r\n";
+  });
+  s += "\r\nDans Bambu Studio : découpe une première fois, puis dans l'aperçu, fais glisser le curseur des couches\r\n";
+  s += "jusqu'à la couche indiquée, clic droit sur le « + » → « Changer de filament » et choisis le filament.\r\n";
+  s += "Répète pour chaque changement, puis redécoupe. Avec un AMS, les changements sont automatiques ;\r\n";
+  s += "sans AMS, choisis « Ajouter une pause » et change la bobine à la main.\r\n";
+  return s;
+}
+
 // ---- façade clipsable : plaque + lèvre en U au dos qui enserre l'avant du dock ----
 // La pièce est construite décor vers le haut (pour peindre le dessus), lèvre dessous ;
 // au téléchargement, elle est retournée pour s'imprimer décor contre le plateau, sans support.
@@ -1499,6 +1831,8 @@ const OBJ_CATS = {
     tips: "Imprime chaque morceau à plat, décor vers le haut, un par plateau si besoin. Emboîte les queues d'aronde, puis colle-les à la colle cyanoacrylate. Fixe la plaque avec des vis de 4 mm ou de l'adhésif double face." },
   dock: { name: "Dock Switch 2", first: "obj:dock2",
     tips: "Façade clipsable : le fichier téléchargé est déjà retourné, décor contre le plateau, sans support. Fais d'abord un essai rapide en une couleur pour régler le jeu sur ton dock. Pour les pointes qui dépassent, prends une image PNG à fond transparent et choisis « Suit l'image qui dépasse »." },
+  cadre: { name: "Cadre en dégradé", first: "obj:cadre",
+    tips: "Imprime à plat, image vers le haut, avec la hauteur de couche indiquée (0,08 mm en général) et la première couche réglée comme dans la fiche. Ajoute les changements de filament de la fiche dans Bambu Studio avant de lancer. Le rendu dépend de la transparence réelle de tes bobines : mesure leur TD pour des couleurs justes." },
   autre: { name: "Autre objet", first: "demo",
     tips: "Imprime la pièce à plat, face décorée vers le haut. Dans Bambu Studio 2.9+, une fenêtre propose d'associer chaque couleur à un filament." },
 };
@@ -1548,6 +1882,15 @@ const OBJECTS = {
       return [{ outer: sh(0), T: p.t, rim: rimOf(sh, p), holes: p.vis ? [circlePts(-p.l / 2 + m, 0, 2.25, 36), circlePts(p.l / 2 - m, 0, 2.25, 36)] : [] }];
     } },
 
+  "cadre": { cat: "cadre", name: "Cadre en dégradé", file: "cadre-degrade", gradient: true,
+    params: [PRM("l", "Largeur de l'image (mm)", 150, 40, 240), PRM("h", "Hauteur de l'image (mm)", 100, 40, 240), PRM("b", "Largeur du cadre (mm)", 6, 0, 30, 0.5),
+      PRM("bh", "Cadre au-dessus de l'image (mm)", 0.8, 0, 5, 0.08), PRM("base", "Socle (mm)", 0.64, 0.24, 3, 0.08), PRM("relief", "Relief de l'image (mm)", 1.6, 0.4, 4, 0.08),
+      SEL("lh", "Hauteur de couche", 0.08, [[0.04, "0,04 mm (très fin, très long)"], [0.08, "0,08 mm (conseillé)"], [0.12, "0,12 mm (plus rapide)"]]),
+      SEL("first", "Première couche", 0.16, [[0.12, "0,12 mm"], [0.16, "0,16 mm"], [0.2, "0,20 mm"]]),
+      SEL("det", "Détail du relief", 0.3, [[0.2, "0,2 mm (fichier lourd)"], [0.3, "0,3 mm"], [0.4, "0,4 mm (léger)"]])],
+    build: p => { const lv = gradLevels(p), W = p.l + 2 * p.b, H = p.h + 2 * p.b, zt = lv.z(lv.Lm), zf = lv.z(lv.Lf);
+      return [{ outer: rectPts(W, H), holes: [], T: zt, rim: p.b > 0 && zf > zt ? { inner: rectPts(p.l, p.h), h: zf - zt } : null }]; },
+    note: () => "Le relief est calculé à la génération. Garde le même réglage de couches dans Bambu Studio que dans la fiche fournie." },
   "dock2": { cat: "dock", name: "Façade clipsable pour dock Switch 2", file: "facade-dock-switch2", flip: true, dynamic: true,
     params: [SEL("ext", "Contour du haut", 0, [[0, "Arrondi, comme le dock"], [1, "Suit l'image qui dépasse"]]), PRM("emax", "Dépassement maximum (mm)", 60, 5, 120),
       PRM("dw", "Largeur du dock (mm)", 201, 150, 240, 0.5), PRM("h", "Hauteur de la façade (mm)", 115.5, 60, 140, 0.5), PRM("r", "Rayon des coins du haut (mm)", 32, 0, 50),
@@ -1590,7 +1933,8 @@ function renderObjBox(O) {
       let v = +inp.value; if (!isFinite(v)) v = f.def;
       if (f.min !== undefined) v = Math.max(f.min, Math.min(f.max, v));
       all[f.id] = v; inp.value = v;
-      updateObjNote(O); if (O.dynamic) S.keepRect = true; rebuildWorkspace();
+      updateObjNote(O); if (O.dynamic || O.gradient) S.keepRect = true;
+      rebuildWorkspace().then(() => { if (O.gradient) gradRefresh(); });
     });
     wrap.appendChild(inp); box.appendChild(wrap);
   }
@@ -1714,6 +2058,13 @@ function selectSource(src, spin) {
   $("demoBox").classList.toggle("hidden", S.src !== "demo");
   $("stlBox").classList.toggle("hidden", S.src !== "stl");
   $("objBox").classList.toggle("hidden", !S.src.startsWith("obj:"));
+  const gr = S.src.startsWith("obj:") && OBJECTS[S.src.slice(4)] && OBJECTS[S.src.slice(4)].gradient;
+  $("gradBox").classList.toggle("hidden", !gr); $("colorStd").classList.toggle("hidden", !!gr);
+  // « Lisser » reste disponible dans les deux modes
+  const sm = $("smooth").closest(".row"); (gr ? $("gSmoothRow") : $("colorStd")).appendChild(sm);
+  if (!gr) { const k = $("k").nextElementSibling; if (k !== sm) $("colorStd").insertBefore(sm, k); }
+  if (gr && !S.grad.active) { S.grad.active = true; S.grad.prevBase = S.baseColor; setTimeout(() => { const o = S.img && S.grad.imgId !== S.img.id; if (S.img) S.grad.imgId = S.img.id; gradRefresh({ optimize: o }); }, 0); }
+  if (!gr && S.grad.active) { S.grad.active = false; if (S.grad.prevBase) { S.baseColor = S.grad.prevBase; tint = null; } buildQuantCanvas(); }
   if (S.src.startsWith("obj:")) renderObjBox(OBJECTS[S.src.slice(4)]);
   $("spinRow").classList.toggle("hidden", S.src.startsWith("side:"));
   return rebuildWorkspace();
@@ -1779,6 +2130,7 @@ function quantize() {
   S.slots = S.centers.map((c, i) => ({ color: hex(c), merge: prev[i] && prev.length === S.centers.length ? prev[i].merge : false }));
   if (amsAutoOn() && amsPalette().length) snapToAms(true);
   renderSlots(); buildQuantCanvas(); repaintIfPossible();
+  if (isGradient()) { const o = S.grad.imgId !== S.img.id; S.grad.imgId = S.img.id; gradRefresh({ optimize: o }); }
 }
 // Filaments : F1 = coque, puis les couleurs de l'image, puis celles des textes (réutilisées si identiques)
 function filaments() {
@@ -1897,6 +2249,12 @@ document.addEventListener("pointerdown", e => { if (!pop.classList.contains("hid
 let qcv = null;
 function buildQuantCanvas() {
   if (!S.img || !S.labels) return;
+  if (isGradient() && S.grad.map && S.grad.cols) {      // aperçu du dégradé imprimé
+    qcv = qcv || document.createElement("canvas"); qcv.width = S.img.w; qcv.height = S.img.h;
+    const cx = qcv.getContext("2d"), id = cx.createImageData(S.img.w, S.img.h), d = id.data, m = S.grad.map, C = S.grad.cols, a = S.img.rgba;
+    for (let i = 0; i < m.length; i++) { const c = C[m[i]]; if (!c) continue; d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = a[i * 4 + 3] < 128 ? 0 : 255; }
+    cx.putImageData(id, 0, 0); return;
+  }
   qcv = qcv || document.createElement("canvas");
   qcv.width = S.img.w; qcv.height = S.img.h;
   const cx = qcv.getContext("2d"), id = cx.createImageData(S.img.w, S.img.h), d = id.data;
@@ -1984,7 +2342,8 @@ function syncPlaceUI() {
 }
 function fitImage(cover) {
   if (!S.img || !S.pieces.length) return;
-  const [bw, bh] = S.frame, ar = S.img.w / S.img.h;
+  let [bw, bh] = S.frame; const ar = S.img.w / S.img.h;
+  if (isGradient()) { const p = gradParams(); bw = p.l; bh = p.h; cover = true; }     // cadre : l'image remplit la fenêtre
   const rotated = Math.abs(Math.sin(S.rect.rot)) > 0.7;
   const W = rotated ? bh : bw, H = rotated ? bw : bh;
   if (cover === undefined) cover = Math.abs(ar / (W / H) - 1) < 0.05;      // mêmes proportions : on couvre
@@ -2205,6 +2564,11 @@ function meshObject(mesh, ext, cols) {
 }
 function colorObject(o, cols) {
   const tc = cols.map(c => c ? new THREE.Color(c) : null), ext = o.userData.ext, col = o.geometry.attributes.color.array, nT = col.length / 9;
+  if (o.userData.tcol) {                 // cadre en dégradé : couleur simulée de chaque triangle
+    const T = o.userData.tcol, c = new THREE.Color();
+    for (let t = 0; t < nT; t++) { c.setRGB(T[t * 3], T[t * 3 + 1], T[t * 3 + 2], THREE.SRGBColorSpace); for (let k = 0; k < 3; k++) { col[t * 9 + k * 3] = c.r; col[t * 9 + k * 3 + 1] = c.g; col[t * 9 + k * 3 + 2] = c.b; } }
+    o.geometry.attributes.color.needsUpdate = true; return;
+  }
   for (let t = 0; t < nT; t++) { const c = tc[ext ? ext[t] : 1] || tc[1]; for (let k = 0; k < 3; k++) { col[t * 9 + k * 3] = c.r; col[t * 9 + k * 3 + 1] = c.g; col[t * 9 + k * 3 + 2] = c.b; } }
   o.geometry.attributes.color.needsUpdate = true;
 }
@@ -2219,6 +2583,7 @@ function show3DPieces() {
   S.pieces.forEach((p, i) => {
     const g = gen && gen.pieces[i];
     const o = meshObject(g ? g.mesh : p.base, g ? g.ext : null, fm.cols);
+    if (g && g.tcol) { o.userData.tcol = g.tcol; colorObject(o, fm.cols); }
     // plaque en plusieurs morceaux : on les écarte un peu pour voir les queues d'aronde
     const gap = p.obj && S.pieces.length > 1 ? (i - (S.pieces.length - 1) / 2) * 10 : 0;
     o.rotation.z = p.k * Math.PI / 2; o.position.set(p.t[0] + (p.k % 2 ? 0 : gap), p.t[1] + (p.k % 2 ? gap : 0), 0);
@@ -2523,7 +2888,8 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = async () => {
 function geomKey() {
   const r = S.rect;
   return [S.labVer, S.src, S.pieces.map(p => p.id + ":" + p.spin).join(","), S.img ? 1 : 0, r.cx.toFixed(2), r.cy.toFixed(2), r.w.toFixed(2), r.rot.toFixed(4), $("res").value,
-    S.texts.map(t => [t.text, t.font, t.size.toFixed(2), t.cx.toFixed(2), t.cy.toFixed(2), t.rot.toFixed(3)].join("~")).join("§")].join("|");
+    S.texts.map(t => [t.text, t.font, t.size.toFixed(2), t.cx.toFixed(2), t.cy.toFixed(2), t.rot.toFixed(3)].join("~")).join("§"),
+    isGradient() && S.grad.stack ? JSON.stringify(S.grad.stack.map(s => [s.c, s.from, s.td])) + $("smooth").checked : ""].join("|");
 }
 function invalidateGeom() {
   const fresh = S.gen && S.genKey === geomKey();
@@ -2533,6 +2899,9 @@ function invalidateGeom() {
 }
 $("res").onchange = invalidateGeom;
 try { if (localStorage.getItem("atelier-nettoyage") === "0") $("cleanFine").checked = false; } catch (e) { }
+$("gAuto").onclick = () => { if (!S.img) { $("gMsg").textContent = "Ajoute d'abord une photo."; return; } gradRefresh({ optimize: true }).then(markChange); };
+$("gMax").onchange = () => { if (S.img) gradRefresh({ optimize: true }); };
+$("gAddB").onclick = () => { const l = gradLibrary(); l.push({ n: $("gAddN").value.trim() || $("gAddC").value, c: $("gAddC").value }); saveGradLibrary(l); $("gAddN").value = ""; renderGradBox(); };
 $("cleanFine").onchange = () => { try { localStorage.setItem("atelier-nettoyage", $("cleanFine").checked ? "1" : "0"); } catch (e) { } if (S.gen) { S.genKey = ""; } invalidateGeom(); };
 $("mode").onchange = () => markChange();
 function repaintIfPossible() {
@@ -2556,7 +2925,7 @@ function updateUI() {
   $("gen").disabled = !(S.pieces.length && ((S.img && S.labels) || S.texts.length)) || S.busy;
   const fm = filaments();
   $("stats").textContent = S.gen && S.genKey === geomKey() ? S.gen.pieces.reduce((a, g) => a + g.mesh.tri.length / 3, 0).toLocaleString("fr-FR") + " triangles, " + (fm.cols.length - 1) + " filaments" : "";
-  $("dl").textContent = S.pieces.length > 1 ? (S.src.startsWith("obj:") ? "Télécharger les " + S.pieces.length + " morceaux" : "Télécharger les 2 coques") : "Télécharger le .3mf";
+  $("dl").textContent = isGradient() ? "Télécharger (3MF + fiche)" : S.pieces.length > 1 ? (S.src.startsWith("obj:") ? "Télécharger les " + S.pieces.length + " morceaux" : "Télécharger les 2 coques") : "Télécharger le .3mf";
 }
 // frontières de couleurs de l'image (image intégrale) : on ne redécoupe que là où la couleur change
 function imageBoundaryTest() {
@@ -2749,6 +3118,17 @@ $("gen").onclick = async () => {
       const r = await buildObjPieces(OBJECTS[S.src.slice(4)], S.spin % 4);
       S.pieces = r.pieces; S.frame = r.frame; silBuilt = null; invalidateGeom(); draw2D(); show3DPieces();
     }
+    if (isGradient()) {
+      if (!S.grad.stack) await gradRefresh();
+      $("genMsg").textContent = "Relief en dégradé…"; bar.style.width = "40%"; await tick();
+      const g = await gradGenerate();
+      S.gen = { pieces: [g], grad: true }; S.genKey = geomKey();
+      bar.style.width = "100%"; show3DPieces(); document.querySelector('.tabs button[data-t="v3d"]').click();
+      $("stale").style.display = "none"; $("genMsg").className = "msg ok";
+      $("genMsg").textContent = "Prêt ! " + (g.mesh.tri.length / 3).toLocaleString("fr-FR") + " triangles, " + g.grad.lv.Lf + " couches, " + (g.grad.stack.length - 1) + " changements de filament (voir la fiche dans le téléchargement).";
+      S.busy = false; invalidateGeom(); setTimeout(() => { prog.style.display = "none"; }, 600);
+      return;
+    }
     const L = +$("res").value, imgTest = imageBoundaryTest(), fm = filaments(), out = [], n = S.pieces.length;
     let clean = null;
     if ($("cleanFine").checked && (S.img || S.texts.length)) {
@@ -2795,6 +3175,19 @@ $("dl").onclick = async () => {
   if (!S.gen || S.genKey !== geomKey()) return;
   $("dlMsg").className = "msg"; $("dlMsg").textContent = "Création du fichier…";
   await tick();
+  if (S.gen.grad) {
+    try {
+      const g = S.gen.pieces[0], st = g.grad.stack, cols = ["", st[0].c].concat(st.slice(1).map(s => s.c));
+      const parts = build3MFFiles(g.mesh, g.ext, cols, { mode: "bambu", title: "Cadre en dégradé" });
+      const z = {}; for (const k in parts) { const v = parts[k]; z[k] = strToU8(Array.isArray(v) ? v.join("") : v); }
+      const prev = document.createElement("canvas"); prev.width = qcv ? qcv.width : 1; prev.height = qcv ? qcv.height : 1; if (qcv) prev.getContext("2d").drawImage(qcv, 0, 0);
+      const png = await new Promise(r => prev.toBlob(b => b.arrayBuffer().then(x => r(new Uint8Array(x))), "image/png"));
+      const zip = zipSync({ "cadre-degrade.3mf": zipSync(z), "CHANGEMENTS-DE-FILAMENT.txt": strToU8(gradSheet(g)), "apercu-simule.png": png });
+      save("cadre-degrade.zip", zip, "application/zip");
+      $("dlMsg").className = "msg ok"; $("dlMsg").textContent = "Téléchargé : le 3MF, la fiche des changements de filament et l'aperçu simulé.";
+    } catch (e) { $("dlMsg").className = "msg err"; $("dlMsg").textContent = e.message; }
+    return;
+  }
   try {
     const fm = filaments(), mode = $("mode").value, files = {}, sizes = [];
     let counts = [];
@@ -2838,6 +3231,7 @@ function lightState() {
     src: S.src, spin: S.spin, face: S.face,
     demo: ["dL", "dW", "dT", "dR", "dC"].map(id => +$(id).value),
     obj: JSON.parse(JSON.stringify(S.objParams)),
+    grad: S.grad.stack ? S.grad.stack.map(s => ({ n: s.n, c: s.c, from: s.from })) : null,
     rect: { ...S.rect }, baseColor: S.baseColor,
     slots: S.slots.map(x => ({ color: x.color, merge: x.merge })),
     texts: S.texts.map(t => ({ id: t.id, text: t.text, font: t.font, size: t.size, color: t.color, cx: t.cx, cy: t.cy, rot: t.rot })),
@@ -2868,6 +3262,7 @@ async function restore(snap) {
     S.face = L.face; $("face").value = L.face;
     const objChanged = JSON.stringify(L.obj || {}) !== JSON.stringify(S.objParams);
     S.objParams = JSON.parse(JSON.stringify(L.obj || {}));
+    if (L.grad) S.grad.stack = L.grad.map(s => ({ ...s }));
     if (L.src !== S.src || L.spin !== S.spin || objChanged) { S.keepRect = true; await selectSource(L.src, L.spin); }
     S.img = snap.img; S.centers = snap.centers; S.labels = snap.labels; S.labVer = snap.labVer;
     S.slots = L.slots.map(x => ({ ...x })); S.baseColor = L.baseColor; tint = null;
