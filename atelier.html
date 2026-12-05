@@ -241,6 +241,13 @@
   .gLib{display:flex;flex-wrap:wrap;gap:6px}
   .gChip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);border-radius:20px;padding:2px 8px 2px 4px;font-size:12px}
   .gChip .swatch{width:14px;height:14px;border-radius:50%}
+  #gBar{width:100%;display:block;touch-action:none;cursor:ew-resize}
+  .gGrp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 4px}
+  .gCurveBar{display:flex;gap:6px;align-items:center;margin-bottom:6px}.gCurveBar select{flex:1;min-width:0}
+  .gCurveBar .seg{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+  .gCurveBar .seg button{border:0;background:none;color:inherit;font:inherit;font-size:12px;padding:5px 8px;cursor:pointer}
+  .gCurveBar .seg button.on{background:var(--accent);color:#fff}
+  #gCurve{width:100%;aspect-ratio:1;border:1px solid var(--line2);border-radius:8px;touch-action:none;cursor:crosshair;display:block}
   .gProps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
   .gProp{display:flex;flex-direction:column;gap:5px;padding:6px;border:1px solid var(--line2);border-radius:10px;background:none;color:inherit;font:inherit;font-size:11.5px;text-align:left;cursor:pointer;position:relative}
   .gProp canvas{width:100%;border-radius:6px;image-rendering:auto;background:#0002}
@@ -427,6 +434,11 @@
         <select id="face"><option value="+Z">Dessus (+Z)</option><option value="-Z">Dessous (−Z)</option><option value="+X">+X</option><option value="-X">−X</option><option value="+Y">+Y</option><option value="-Y">−Y</option></select></div>
     </div>
     <div id="objBox" class="hidden">
+      <div id="cadreSize" class="hidden" style="margin-top:12px">
+        <div class="row"><label for="cFmt">Format</label><select id="cFmt"></select></div>
+        <button class="btn" id="cRot" style="width:100%;margin:6px 0">Pivoter (portrait ↔ paysage)</button>
+        <p class="hint" id="cNote" style="margin:4px 0 0"></p>
+      </div>
       <div class="grid2" id="objFields" style="margin-top:12px"></div>
       <div class="note" id="objNote"></div>
     </div>
@@ -456,16 +468,39 @@
       <button class="btn" id="gPropB" style="width:100%;margin:0 0 8px">Voir plusieurs propositions</button>
       <div id="gProps" class="gProps hidden"></div>
       <details class="gAdj" id="gAdjBox"><summary>Retoucher la photo</summary>
+        <div class="gGrp">Courbe des couleurs</div>
+        <div class="gCurveBar"><div class="seg" id="gCurveCh" role="group" aria-label="Canal"><button data-ch="l" class="on">Tout</button><button data-ch="r">R</button><button data-ch="g">V</button><button data-ch="b">B</button></div>
+          <select id="gCurvePre" aria-label="Courbes prêtes"><option value="">Courbes prêtes…</option><option value="id">Neutre</option><option value="s1">Contraste doux</option><option value="s2">Contraste fort</option><option value="lift">Déboucher les ombres</option><option value="dark">Assombrir</option><option value="light">Éclaircir</option><option value="fade">Délavé (noirs levés)</option><option value="hi">Garder les hautes lumières</option><option value="warm">Chaud</option><option value="cold">Froid</option></select></div>
+        <canvas id="gCurve" width="480" height="480" aria-label="Courbe des couleurs : clique pour ajouter un point, glisse pour le déplacer, double-clic pour le retirer"></canvas>
+        <p class="hint" style="margin:4px 0 8px">Clique pour ajouter un point, glisse-le, double-clic pour le retirer. En fond : l'histogramme de la photo.</p>
+        <div class="gGrp">Lumière</div>
         <div class="gSl"><label>Luminosité</label><input type="range" id="gBri" min="-50" max="50" value="0"><span></span></div>
         <div class="gSl"><label>Contraste</label><input type="range" id="gCon" min="-50" max="100" value="0"><span></span></div>
-        <div class="gSl"><label>Saturation</label><input type="range" id="gSat" min="-100" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Ombres</label><input type="range" id="gShad" min="-100" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Hautes lumières</label><input type="range" id="gHigh" min="-100" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Point noir</label><input type="range" id="gBlk" min="0" max="60" value="0"><span></span></div>
+        <div class="gSl"><label>Point blanc</label><input type="range" id="gWht" min="40" max="100" value="100"><span></span></div>
         <div class="gSl"><label>Gamma</label><input type="range" id="gGam" min="0.5" max="2" step="0.05" value="1"><span></span></div>
+        <div class="gGrp">Couleur</div>
+        <div class="gSl"><label>Saturation</label><input type="range" id="gSat" min="-100" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Vibrance</label><input type="range" id="gVib" min="-100" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Teinte</label><input type="range" id="gHue" min="-180" max="180" value="0"><span></span></div>
+        <div class="gSl"><label>Température</label><input type="range" id="gTemp" min="-100" max="100" value="0"><span></span></div>
+        <div class="gSl"><label>Nuance</label><input type="range" id="gTint" min="-100" max="100" value="0"><span></span></div>
+        <div class="gGrp">Détails</div>
         <div class="gSl"><label>Netteté</label><input type="range" id="gSharp" min="0" max="100" value="0"><span></span></div>
-        <button class="btn" id="gAdjReset">Réinitialiser</button>
+        <div class="gSl"><label>Adoucir</label><input type="range" id="gSoft" min="0" max="100" value="0"><span></span></div>
+        <div class="row"><label for="gFlip">Miroir (gauche-droite)</label><input type="checkbox" id="gFlip"></div>
+        <div class="row"><label for="gInv">Négatif</label><input type="checkbox" id="gInv"></div>
+        <button class="btn" id="gAdjReset">Tout réinitialiser</button>
       </details>
       <div class="row"><label for="gDither">Tramage (plus de nuances)</label><input type="checkbox" id="gDither"></div>
       <button class="btn" id="gCompare" style="width:100%;margin:6px 0">Maintenir pour voir la photo d'origine</button>
+      <div class="gGrp" style="margin-top:6px">Barre des couches</div>
+      <canvas id="gBar" width="440" height="150" aria-label="Barre des couches : glisse un repère pour changer la couche où l'on change de filament"></canvas>
+      <p class="hint" id="gBarTip" style="margin:2px 0 8px">En haut : combien de points de l'image s'arrêtent à chaque couche. Glisse un repère ▲ pour déplacer un changement de filament.</p>
       <div id="gStack" class="gStack"></div>
+      <button class="btn" id="gAddLayer" style="width:100%;margin:4px 0 6px">+ Ajouter un changement de filament</button>
       <div class="hint" id="gSum"></div>
       <div class="hint" id="gMsg"></div>
       <div class="row" style="margin-top:12px"><b>Mes couleurs</b></div>
@@ -1365,8 +1400,30 @@ function de94(L1, a1, b1, C1, L2, a2, b2) {
   return dL * dL + (dC / sc) * (dC / sc) + dH2 / (sh * sh);
 }
 
-// ---- retouches de la photo (luminosité, contraste, saturation, gamma, netteté) ----
-function gradAdj() { return S.grad.adj || (S.grad.adj = { bri: 0, con: 0, sat: 0, gam: 1, sharp: 0 }); }
+// ---- retouches de la photo ----
+const ADJ_DEFAULT = { bri: 0, con: 0, sat: 0, gam: 1, sharp: 0, soft: 0, hue: 0, temp: 0, tint: 0, vib: 0, shad: 0, high: 0, blk: 0, wht: 100, flip: 0, inv: 0, curve: null };
+function gradAdj() { const a = S.grad.adj || (S.grad.adj = {}); for (const k in ADJ_DEFAULT) if (a[k] === undefined) a[k] = ADJ_DEFAULT[k]; return a; }
+// courbe : points [x, y] entre 0 et 1, interpolation monotone (Fritsch-Carlson) -> table de 256 valeurs
+const CURVE_ID = [[0, 0], [1, 1]];
+function curveLUT(pts) {
+  const P = (pts && pts.length >= 2 ? pts : CURVE_ID).slice().sort((a, b) => a[0] - b[0]), n = P.length, lut = new Float32Array(256);
+  const d = [], m = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / Math.max(1e-6, P[i + 1][0] - P[i][0]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) { if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; } const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b; if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; } }
+  let seg = 0;
+  for (let q = 0; q < 256; q++) {
+    const x = q / 255;
+    if (x <= P[0][0]) { lut[q] = P[0][1]; continue; }
+    if (x >= P[n - 1][0]) { lut[q] = P[n - 1][1]; continue; }
+    while (seg < n - 2 && x > P[seg + 1][0]) seg++;
+    const x0 = P[seg][0], x1 = P[seg + 1][0], h = x1 - x0, t = (x - x0) / h, t2 = t * t, t3 = t2 * t;
+    lut[q] = Math.max(0, Math.min(1, (2 * t3 - 3 * t2 + 1) * P[seg][1] + (t3 - 2 * t2 + t) * h * m[seg] + (-2 * t3 + 3 * t2) * P[seg + 1][1] + (t3 - t2) * h * m[seg + 1]));
+  }
+  return lut;
+}
+const curveIsId = pts => !pts || (pts.length === 2 && pts[0][0] === 0 && pts[0][1] === 0 && pts[1][0] === 1 && pts[1][1] === 1);
 let adjCache = { key: "", rgba: null };
 function boxBlur3(src, w, h) {
   const out = new Float32Array(src.length);
@@ -1382,16 +1439,38 @@ function gradRGBA() {
   if (adjCache.key === key) return adjCache.rgba;
   const src = S.img.rgba, w = S.img.w, h = S.img.h, n = w * h, out = new Uint8ClampedArray(src.length);
   let base = src;
-  if (a.sharp > 0) { const b2 = boxBlur3(boxBlur3(src, w, h), w, h), k = a.sharp / 40; base = new Float32Array(src.length); for (let i = 0; i < src.length; i++) base[i] = src[i] + (src[i] - b2[i]) * k; }
+  if (a.sharp > 0 || a.soft > 0) {
+    let b2 = boxBlur3(boxBlur3(src, w, h), w, h); if (a.soft > 50) b2 = boxBlur3(boxBlur3(b2, w, h), w, h);
+    const ks = a.sharp / 40, kb = Math.min(1, a.soft / 50) ; base = new Float32Array(src.length);
+    for (let i = 0; i < src.length; i++) { const v = src[i] + (b2[i] - src[i]) * kb; base[i] = v + (v - b2[i]) * ks; }
+  }
   const c = 1 + a.con / 100, s = 1 + a.sat / 100, g = 1 / a.gam, bri = a.bri * 2.55;
-  for (let i = 0; i < n; i++) {
-    let r = (base[i * 4] - 128) * c + 128 + bri, gg = (base[i * 4 + 1] - 128) * c + 128 + bri, b = (base[i * 4 + 2] - 128) * c + 128 + bri;
-    const Y = 0.299 * r + 0.587 * gg + 0.114 * b;
-    r = Y + (r - Y) * s; gg = Y + (gg - Y) * s; b = Y + (b - Y) * s;
-    out[i * 4] = 255 * Math.pow(Math.min(1, Math.max(0, r / 255)), g);
-    out[i * 4 + 1] = 255 * Math.pow(Math.min(1, Math.max(0, gg / 255)), g);
-    out[i * 4 + 2] = 255 * Math.pow(Math.min(1, Math.max(0, b / 255)), g);
-    out[i * 4 + 3] = src[i * 4 + 3];
+  const tr = a.temp * 0.35 + a.tint * 0.15, tg = -a.tint * 0.3, tb = -a.temp * 0.35 + a.tint * 0.15;
+  const blk = a.blk * 2.55, wht = Math.max(blk + 5, a.wht * 2.55);
+  // rotation de teinte (matrice classique autour de l'axe des gris)
+  const th = a.hue * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
+  const H = [0.213 + cs * 0.787 - sn * 0.213, 0.715 - cs * 0.715 - sn * 0.715, 0.072 - cs * 0.072 + sn * 0.928,
+    0.213 - cs * 0.213 + sn * 0.143, 0.715 + cs * 0.285 + sn * 0.140, 0.072 - cs * 0.072 - sn * 0.283,
+    0.213 - cs * 0.213 - sn * 0.787, 0.715 - cs * 0.715 + sn * 0.715, 0.072 + cs * 0.928 + sn * 0.072];
+  const cv = a.curve || {}, LM = curveLUT(cv.l), LR = curveLUT(cv.r), LG = curveLUT(cv.g), LB = curveLUT(cv.b);
+  const useCurve = !(curveIsId(cv.l) && curveIsId(cv.r) && curveIsId(cv.g) && curveIsId(cv.b));
+  const q = v => Math.max(0, Math.min(255, Math.round(v)));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, si = (y * w + (a.flip ? w - 1 - x : x)) * 4;
+    let r = base[si], gg = base[si + 1], b = base[si + 2];
+    // points noir et blanc (niveaux)
+    if (blk > 0 || wht < 255) { const k = 255 / (wht - blk); r = (r - blk) * k; gg = (gg - blk) * k; b = (b - blk) * k; }
+    r = (r - 128) * c + 128 + bri + tr; gg = (gg - 128) * c + 128 + bri + tg; b = (b - 128) * c + 128 + bri + tb;
+    let Y = 0.299 * r + 0.587 * gg + 0.114 * b;
+    if (a.shad || a.high) { const t = Math.max(0, Math.min(1, Y / 255)), d = a.shad * 0.6 * (1 - t) * (1 - t) + a.high * 0.6 * t * t; r += d; gg += d; b += d; Y += d; }
+    let sat = s;
+    if (a.vib) { const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), ch = Math.max(0, Math.min(1, (mx - mn) / 255)); sat *= 1 + a.vib / 100 * (1 - ch); }
+    r = Y + (r - Y) * sat; gg = Y + (gg - Y) * sat; b = Y + (b - Y) * sat;
+    if (a.hue) { const R = r, G = gg, B = b; r = H[0] * R + H[1] * G + H[2] * B; gg = H[3] * R + H[4] * G + H[5] * B; b = H[6] * R + H[7] * G + H[8] * B; }
+    r = 255 * Math.pow(Math.min(1, Math.max(0, r / 255)), g); gg = 255 * Math.pow(Math.min(1, Math.max(0, gg / 255)), g); b = 255 * Math.pow(Math.min(1, Math.max(0, b / 255)), g);
+    if (useCurve) { r = 255 * LR[q(255 * LM[q(r)])]; gg = 255 * LG[q(255 * LM[q(gg)])]; b = 255 * LB[q(255 * LM[q(b)])]; }
+    if (a.inv) { r = 255 - r; gg = 255 - gg; b = 255 - b; }
+    out[i * 4] = r; out[i * 4 + 1] = gg; out[i * 4 + 2] = b; out[i * 4 + 3] = src[si + 3];
   }
   adjCache = { key, rgba: out };
   return out;
@@ -1685,6 +1764,7 @@ function renderGradBox() {
   warn.querySelector("span").textContent = avail < 2
     ? "Il te faut au moins 2 couleurs actives dans « Mes couleurs » (une couleur barrée est exclue : clique dessus pour la réactiver). En attendant, l'aperçu montre ta photo."
     : "Choisis au moins 2 couleurs différentes ci-dessus. En attendant, l'aperçu montre ta photo.";
+  drawGradBar(); cadreSizeNote();
   // mes couleurs : clic = utiliser ou non pour la recherche, ✕ = retirer
   const chips = $("gLib"); chips.innerHTML = "";
   lib.forEach((f, i) => {
@@ -1695,6 +1775,64 @@ function renderGradBox() {
     b.querySelector("button").onclick = () => { const l = gradLibrary(); l.splice(i, 1); saveGradLibrary(l); renderGradBox(); };
     chips.appendChild(b);
   });
+}
+// ---- barre des couches (à la HueForge) : couleur simulée de chaque couche, repères de changement à glisser ----
+const gBarGeo = () => { const c = $("gBar"), p = gradParams(), lv = gradLevels(p), top = Math.max(lv.Lm, lv.Lf), pad = 14; return { c, p, lv, top, pad, w: (c.width - 2 * pad) / top }; };
+function drawGradBar() {
+  const { c, lv, top, pad, w } = gBarGeo(), g = c.getContext("2d"), W = c.width, H = c.height, st = S.grad.stack || [], cols = S.grad.cols;
+  g.clearRect(0, 0, W, H);
+  if (!cols || !st.length) return;
+  const ink = cssVar("--ink") || "#000", muted = cssVar("--muted") || "#888";
+  // histogramme des hauteurs
+  const cells = S.grad.cells, hist = new Float32Array(top + 1);
+  if (cells) { for (let j = 0; j < cells.lev.length; j++) if (cells.alpha[j]) hist[cells.lev[j]]++; }
+  const hm = Math.max(1, ...hist); g.fillStyle = muted + "99";
+  for (let k = 1; k <= top; k++) { const v = Math.sqrt(hist[k] / hm) * 52; g.fillRect(pad + (k - 1) * w + 0.5, 60 - v, Math.max(1, w - 1), v); }
+  // couleurs simulées
+  for (let k = 1; k <= top; k++) { const col = cols[k]; if (!col) continue; g.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")"; g.fillRect(pad + (k - 1) * w, 66, w + 0.6, 30); }
+  g.strokeStyle = muted; g.lineWidth = 1; g.strokeRect(pad + 0.5, 66.5, top * w - 1, 30);
+  // zone de l'image (entre socle et sommet du relief) et cadre
+  g.fillStyle = muted; g.font = "600 19px system-ui, sans-serif"; g.textBaseline = "top";
+  g.textAlign = "left"; g.fillText("socle", pad, 100);
+  g.textAlign = "right"; g.fillText(lv.Lf > lv.Lm ? "cadre " + lv.Lf : "sommet " + lv.Lm, W - pad, 100);
+  g.fillStyle = ink + "55"; g.fillRect(pad + lv.Lb * w, 97, 2, 6);
+  // repères de changement
+  st.forEach((x, i) => {
+    if (i === 0) return;
+    const X = pad + (x.from - 1) * w;
+    g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.moveTo(X, 62); g.lineTo(X, 100); g.stroke();
+    g.fillStyle = x.c; g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.moveTo(X, 103); g.lineTo(X - 12, 123); g.lineTo(X + 12, 123); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = ink; g.textAlign = "center"; g.font = "600 19px system-ui, sans-serif"; g.fillText(String(x.from), X, 127);
+  });
+}
+{
+  let drag = -1;
+  const layerAt = e => { const { c, top, pad, w } = gBarGeo(), r = c.getBoundingClientRect(), x = (e.clientX - r.left) * c.width / r.width; return Math.max(1, Math.min(top, Math.round((x - pad) / w) + 1)); };
+  $("gBar").addEventListener("pointerdown", e => {
+    const st = S.grad.stack; if (!st) return;
+    const { c, pad, w } = gBarGeo(), r = c.getBoundingClientRect(), x = (e.clientX - r.left) * c.width / r.width;
+    let best = 26; drag = -1; st.forEach((s, i) => { if (!i) return; const d = Math.abs(pad + (s.from - 1) * w - x); if (d < best) { best = d; drag = i; } });
+    if (drag > 0) $("gBar").setPointerCapture(e.pointerId);
+  });
+  $("gBar").addEventListener("pointermove", e => {
+    const { lv } = gBarGeo(), k = layerAt(e);
+    $("gBarTip").textContent = "Couche " + k + " · " + lv.z(k).toFixed(2).replace(".", ",") + " mm" + (k <= lv.Lb ? " (socle)" : k > lv.Lm ? " (cadre)" : "") + (drag > 0 ? " — relâche pour placer le changement ici" : "");
+    if (drag < 0) return;
+    const st = S.grad.stack, lo = Math.max(lv.Lb + 1, drag > 1 ? st[drag - 1].from + 1 : lv.Lb + 1), hi = Math.min(lv.Lm, drag < st.length - 1 ? st[drag + 1].from - 1 : lv.Lm);
+    const v = Math.max(lo, Math.min(hi, k)); if (v !== st[drag].from) { st[drag].from = v; drawGradBar(); }
+  });
+  const TIP = "En haut : combien de points de l'image s'arrêtent à chaque couche. Glisse un repère ▲ pour déplacer un changement de filament.";
+  const end = () => { $("gBarTip").textContent = TIP; if (drag > 0) { drag = -1; gradChanged(); } };
+  $("gBar").addEventListener("pointerleave", () => { if (drag < 0) $("gBarTip").textContent = TIP; });
+  $("gBar").addEventListener("pointerup", end); $("gBar").addEventListener("pointercancel", end);
+  $("gAddLayer").onclick = () => {
+    const st = S.grad.stack; if (!st) return;
+    const { lv } = gBarGeo(), lib = gradLibrary(), last = st[st.length - 1];
+    if (last.from >= lv.Lm) { $("gMsg").textContent = "Plus de place : augmente le relief de l'image pour ajouter un filament."; return; }
+    const used = new Set(st.map(x => x.c.toLowerCase())), f = lib.find(x => x.on !== false && !used.has(x.c.toLowerCase())) || lib.find(x => !used.has(x.c.toLowerCase())) || lib[0];
+    st.push({ c: f.c, n: f.n, from: Math.min(lv.Lm, Math.round((last.from + lv.Lm) / 2) + 1) });
+    gradChanged();
+  };
 }
 // ---- propositions : plusieurs rendus calculés d'un coup, on clique celui qu'on préfère ----
 async function gradProposals() {
@@ -1856,7 +1994,7 @@ async function gradGenerate() {
     tcol[t * 3] = c[0] / 255; tcol[t * 3 + 1] = c[1] / 255; tcol[t * 3 + 2] = c[2] / 255;
   }
   const mesh = { pos: m.pos, tri: m.tri };
-  return { piece, mesh, ext, tcol, grad: { stack: st.map(s => ({ ...s })), p: { ...p }, lv: { Lb: lv.Lb, Lm: lv.Lm, Lf: lv.Lf }, light: gradLight(), adj: { ...gradAdj() }, dither: !!S.grad.dither } };
+  return { piece, mesh, ext, tcol, grad: { stack: st.map(s => ({ ...s })), p: { ...p }, lv: { Lb: lv.Lb, Lm: lv.Lm, Lf: lv.Lf }, light: gradLight(), adj: JSON.parse(JSON.stringify(gradAdj())), dither: !!S.grad.dither } };
 }
 // fiche des changements de filament
 function gradSheet(g) {
@@ -2202,7 +2340,7 @@ const OBJECTS = {
     } },
 
   "cadre": { cat: "cadre", name: "Cadre en dégradé", file: "cadre-degrade", gradient: true,
-    params: [PRM("l", "Largeur de l'image (mm)", 150, 40, 240), PRM("h", "Hauteur de l'image (mm)", 100, 40, 240), PRM("b", "Largeur du cadre (mm)", 6, 0, 30, 0.5),
+    params: [PRM("l", "Largeur de l'image (mm)", 150, 40, 250, 0.5), PRM("h", "Hauteur de l'image (mm)", 100, 40, 250, 0.5), PRM("b", "Largeur du cadre (mm)", 6, 0, 30, 0.5),
       PRM("bh", "Cadre au-dessus de l'image (mm)", 0.8, 0, 5, 0.08), PRM("base", "Socle (mm)", 0.64, 0.24, 3, 0.08), PRM("relief", "Relief de l'image (mm)", 1.6, 0.4, 4, 0.08),
       SEL("lh", "Hauteur de couche", 0.08, [[0.04, "0,04 mm (très fin, très long)"], [0.08, "0,08 mm (conseillé)"], [0.12, "0,12 mm (plus rapide)"]]),
       SEL("first", "Première couche", 0.16, [[0.12, "0,12 mm"], [0.16, "0,16 mm"], [0.2, "0,20 mm"]]),
@@ -2236,6 +2374,7 @@ function objParams(O) {
 }
 function renderObjBox(O) {
   const box = $("objFields"), p = objParams(O);
+  $("cadreSize").classList.toggle("hidden", !O.gradient);
   box.innerHTML = "";
   for (const f of O.params) {
     const wrap = document.createElement("label"); wrap.className = "field";
@@ -2254,6 +2393,8 @@ function renderObjBox(O) {
       let v = +inp.value; if (!isFinite(v)) v = f.def;
       if (f.min !== undefined) v = Math.max(f.min, Math.min(f.max, v));
       all[f.id] = v; inp.value = v;
+      if (O.gradient && (f.id === "l" || f.id === "h") && cadreFmt() !== "manuel") { S.grad.fmt = "manuel"; }
+      if (O.gradient && f.id === "b" && ["p2s"].includes(cadreFmt())) { const d = cadreDims("p2s"); if (d) { all.l = d[0]; all.h = d[1]; renderObjBox(O); } }
       updateObjNote(O); if (O.dynamic || O.gradient) S.keepRect = true;
       rebuildWorkspace().then(() => { if (O.gradient) gradRefresh(); });
     });
@@ -2451,8 +2592,55 @@ function quantize() {
   S.slots = S.centers.map((c, i) => ({ color: hex(c), merge: prev[i] && prev.length === S.centers.length ? prev[i].merge : false }));
   if (amsAutoOn() && amsPalette().length) snapToAms(true);
   renderSlots(); buildQuantCanvas(); repaintIfPossible();
-  if (isGradient()) { if (S.grad.imgId !== S.img.id) { $("gProps").innerHTML = ""; $("gProps").classList.add("hidden"); } const o = S.grad.imgId !== S.img.id; S.grad.imgId = S.img.id; gradRefresh({ optimize: o }); }
+  if (isGradient()) {
+    const o = S.grad.imgId !== S.img.id; S.grad.imgId = S.img.id;
+    if (o) { $("gProps").innerHTML = ""; $("gProps").classList.add("hidden"); if (cadreApplyFormat(true)) return; }
+    gradRefresh({ optimize: o });
+  }
 }
+// ---- taille du cadre : formats photo, proportions de la photo, ou tout le plateau de la P2S ----
+const P2S_MAX = 250;           // plateau 256 × 256 mm, on garde 3 mm de marge de chaque côté
+const CADRE_FORMATS = [["p2s", "Tout le plateau P2S (le plus grand possible)"], ["photo", "Proportions de la photo"], ["100x150", "10 × 15 cm"], ["130x180", "13 × 18 cm"], ["150x200", "15 × 20 cm"],
+  ["180x240", "18 × 24 cm"], ["200x200", "20 × 20 cm (carré)"], ["100x100", "10 × 10 cm (carré)"], ["148x210", "A5 (14,8 × 21 cm)"], ["manuel", "Libre (mes dimensions)"]];
+const cadreFmt = () => S.grad.fmt || "p2s";
+function cadreDims(fmt) {
+  const p = gradParams(), b = p.b, ar = S.img ? S.img.w / S.img.h : p.l / p.h, cap = P2S_MAX - 2 * b, r05 = v => Math.round(v * 2) / 2;
+  let l = p.l, h = p.h;
+  if (fmt === "p2s") { if (ar >= 1) { l = cap; h = l / ar; } else { h = cap; l = h * ar; } }
+  else if (fmt === "photo") { const L = Math.max(p.l, p.h); if (ar >= 1) { l = L; h = L / ar; } else { h = L; l = L * ar; } }
+  else if (/^\d+x\d+$/.test(fmt)) { const [a, c] = fmt.split("x").map(Number); if (ar >= 1) { l = c; h = a; } else { l = a; h = c; } }
+  else return null;
+  const k = Math.min(1, cap / l, cap / h); l *= k; h *= k;                 // toujours sur le plateau
+  return [Math.max(40, r05(l)), Math.max(40, r05(h))];
+}
+function cadreApplyFormat(optimize) {
+  const d = cadreDims(cadreFmt()); if (!d) return false;
+  const p = gradParams(); if (Math.abs(d[0] - p.l) < 0.01 && Math.abs(d[1] - p.h) < 0.01) return false;
+  const all = S.objParams.cadre || (S.objParams.cadre = {}); all.l = d[0]; all.h = d[1];
+  renderObjBox(OBJECTS.cadre);
+  rebuildWorkspace().then(() => { fitImage(true); return gradRefresh({ optimize: !!optimize && !!S.img }); }).then(markChange);
+  return true;
+}
+function cadreSizeNote() {
+  const box = $("cadreSize"); if (!box) return;
+  const on = isGradient(); box.classList.toggle("hidden", !on); if (!on) return;
+  $("cFmt").value = cadreFmt();
+  const p = gradParams(), lv = gradLevels(p), W = p.l + 2 * p.b, H = p.h + 2 * p.b, fits = W <= 256 && H <= 256;
+  // estimation de la matière : fenêtre (hauteur moyenne des points) + cadre
+  let zAvg = lv.z(Math.round((lv.Lb + lv.Lm) / 2)); const c = S.grad.cells;
+  if (c) { let s = 0, n = 0; for (let j = 0; j < c.lev.length; j++) if (c.alpha[j]) { s += lv.z(c.lev[j]); n++; } if (n) zAvg = s / n; }
+  const sh = cadreShape(p), Aimg = sh.oval ? Math.PI * p.l * p.h / 4 : p.l * p.h, Aout = sh.oval ? Math.PI * W * H / 4 : W * H;
+  const grams = ((Aimg * zAvg + (Aout - Aimg) * lv.z(lv.Lf)) / 1000) * 1.24;
+  $("cNote").innerHTML = "Cadre complet : <b>" + W.toFixed(0) + " × " + H.toFixed(0) + " mm</b> · " +
+    (fits ? "tient sur le plateau de la P2S (256 × 256) ✓" : '<span style="color:#e5484d">trop grand pour la P2S (256 × 256 mm) : réduis la taille</span>') +
+    " · environ " + Math.max(1, Math.round(grams)) + " g de filament, " + lv.Lf + " couches.";
+}
+$("cFmt").innerHTML = CADRE_FORMATS.map(([v, t]) => '<option value="' + v + '">' + t + "</option>").join("");
+$("cFmt").onchange = () => { S.grad.fmt = $("cFmt").value; if (!cadreApplyFormat(false)) cadreSizeNote(); markChange(); };
+$("cRot").onclick = () => {
+  const all = S.objParams.cadre || (S.objParams.cadre = {}), p = gradParams(); all.l = p.h; all.h = p.l; S.grad.fmt = "manuel";
+  renderObjBox(OBJECTS.cadre); rebuildWorkspace().then(() => { fitImage(true); return gradRefresh(); }).then(markChange);
+};
 // Filaments : F1 = coque, puis les couleurs de l'image, puis celles des textes (réutilisées si identiques)
 function filaments() {
   const cols = ["", S.baseColor];
@@ -3237,16 +3425,93 @@ function invalidateGeom() {
 $("res").onchange = invalidateGeom;
 try { if (localStorage.getItem("atelier-nettoyage") === "0") $("cleanFine").checked = false; } catch (e) { }
 {
-  const adjIds = { gBri: "bri", gCon: "con", gSat: "sat", gGam: "gam", gSharp: "sharp" };
-  const showAdj = () => { const a = gradAdj(); for (const [id, k] of Object.entries(adjIds)) { $(id).value = a[k]; $(id).nextElementSibling.textContent = k === "gam" ? (+a[k]).toFixed(2) : (a[k] > 0 ? "+" : "") + a[k]; } };
-  let adjT = 0;
-  let reoptT = 0;
-  for (const [id, k] of Object.entries(adjIds)) $(id).oninput = () => {
-    gradAdj()[k] = +$(id).value; showAdj(); clearTimeout(adjT); clearTimeout(reoptT);
-    adjT = setTimeout(() => { gradRefresh(); markChange(); }, 150);
+  const adjIds = { gBri: "bri", gCon: "con", gSat: "sat", gGam: "gam", gSharp: "sharp", gShad: "shad", gHigh: "high", gBlk: "blk", gWht: "wht", gVib: "vib", gHue: "hue", gTemp: "temp", gTint: "tint", gSoft: "soft" };
+  const fmt = (k, v) => k === "gam" ? (+v).toFixed(2) : k === "hue" ? (v > 0 ? "+" : "") + v + "°" : k === "blk" || k === "wht" ? v + " %" : (v > 0 ? "+" : "") + v;
+  const showAdj = () => {
+    const a = gradAdj();
+    for (const [id, k] of Object.entries(adjIds)) { $(id).value = a[k]; $(id).nextElementSibling.textContent = fmt(k, a[k]); }
+    $("gFlip").checked = !!a.flip; $("gInv").checked = !!a.inv; drawCurve();
+  };
+  let adjT = 0, reoptT = 0;
+  const adjChanged = () => {
+    clearTimeout(adjT); clearTimeout(reoptT);
+    adjT = setTimeout(() => { gradRefresh(); markChange(); drawCurve(); }, 150);
     reoptT = setTimeout(() => { if (S.img) gradRefresh({ optimize: true, budget: 900 }); }, 900);     // les couleurs suivent la retouche
   };
-  $("gAdjReset").onclick = () => { S.grad.adj = { bri: 0, con: 0, sat: 0, gam: 1, sharp: 0 }; showAdj(); gradRefresh(); markChange(); };
+  for (const [id, k] of Object.entries(adjIds)) $(id).oninput = () => { gradAdj()[k] = +$(id).value; $(id).nextElementSibling.textContent = fmt(k, +$(id).value); adjChanged(); };
+  $("gFlip").onchange = () => { gradAdj().flip = $("gFlip").checked ? 1 : 0; adjChanged(); };
+  $("gInv").onchange = () => { gradAdj().inv = $("gInv").checked ? 1 : 0; adjChanged(); };
+  $("gAdjReset").onclick = () => { S.grad.adj = {}; gradAdj(); showAdj(); gradRefresh(); markChange(); if (S.img) gradRefresh({ optimize: true, budget: 900 }); };
+
+  // ---- éditeur de courbe ----
+  const cvs = $("gCurve"), CH_COL = { l: "#8a919c", r: "#e5484d", g: "#30a46c", b: "#3e63dd" };
+  let ch = "l", drag = -1, histCache = { id: null, h: null };
+  const curvePts = () => { const c = gradAdj().curve || {}; return (c[ch] || CURVE_ID).map(p => p.slice()); };
+  const setPts = pts => { const a = gradAdj(); a.curve = { ...(a.curve || {}) }; a.curve[ch] = pts.sort((x, y) => x[0] - y[0]); };
+  function histo() {
+    if (!S.img) return null;
+    if (histCache.id === S.img.id) return histCache.h;
+    const src = S.img.rgba, H = { l: new Float32Array(64), r: new Float32Array(64), g: new Float32Array(64), b: new Float32Array(64) }, step = Math.max(1, Math.floor(src.length / 4 / 200000));
+    for (let i = 0; i < src.length; i += 4 * step) {
+      if (src[i + 3] < 128) continue; const r = src[i], g = src[i + 1], b = src[i + 2];
+      H.r[r >> 2]++; H.g[g >> 2]++; H.b[b >> 2]++; H.l[Math.min(63, (0.299 * r + 0.587 * g + 0.114 * b) / 4 | 0)]++;
+    }
+    for (const k in H) { const m = Math.max(...H[k]) || 1; for (let q = 0; q < 64; q++) H[k][q] = Math.sqrt(H[k][q] / m); }
+    histCache = { id: S.img.id, h: H }; return H;
+  }
+  function drawCurve() {
+    if (!cvs.offsetParent && !$("gAdjBox").open) return;
+    const g = cvs.getContext("2d"), W = cvs.width, Hh = cvs.height, dark = document.documentElement.dataset.theme === "dark" || lumOfCss(cssVar("--panel")) < 0.4;
+    g.clearRect(0, 0, W, Hh);
+    g.strokeStyle = dark ? "#ffffff18" : "#00000014"; g.lineWidth = 1;
+    for (let q = 1; q < 4; q++) { g.beginPath(); g.moveTo(q * W / 4, 0); g.lineTo(q * W / 4, Hh); g.moveTo(0, q * Hh / 4); g.lineTo(W, q * Hh / 4); g.stroke(); }
+    const H = histo();
+    if (H) { g.fillStyle = CH_COL[ch] + "40"; for (let q = 0; q < 64; q++) { const v = H[ch][q] * Hh * 0.9; g.fillRect(q * W / 64, Hh - v, W / 64 + 0.5, v); } }
+    g.strokeStyle = dark ? "#ffffff30" : "#00000025"; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(0, Hh); g.lineTo(W, 0); g.stroke(); g.setLineDash([]);
+    const c = gradAdj().curve || {};
+    for (const k of ["r", "g", "b", "l"]) {
+      if (k !== ch && curveIsId(c[k])) continue;
+      const lut = curveLUT(c[k]); g.strokeStyle = CH_COL[k] + (k === ch ? "" : "70"); g.lineWidth = k === ch ? 3 : 1.5; g.beginPath();
+      for (let q = 0; q < 256; q++) { const x = q / 255 * W, y = Hh - lut[q] * Hh; q ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    }
+    for (const [x, y] of curvePts()) { g.fillStyle = dark ? "#17191d" : "#fff"; g.strokeStyle = CH_COL[ch]; g.lineWidth = 3; g.beginPath(); g.arc(x * W, Hh - y * Hh, 9, 0, 7); g.fill(); g.stroke(); }
+  }
+  const evPt = e => { const r = cvs.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height))]; };
+  const near = (pts, p) => { const r = cvs.getBoundingClientRect(), tol = 14 / r.width; let k = -1, best = tol; pts.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; k = i; } }); return k; };
+  cvs.addEventListener("pointerdown", e => {
+    const p = evPt(e), pts = curvePts(); let k = near(pts, p);
+    if (k < 0) { pts.push(p); setPts(pts); k = curvePts().findIndex(q => q[0] === p[0] && q[1] === p[1]); }
+    drag = k; cvs.setPointerCapture(e.pointerId); drawCurve(); adjChanged();
+  });
+  cvs.addEventListener("pointermove", e => {
+    if (drag < 0) return;
+    const pts = curvePts(), p = evPt(e), last = pts.length - 1;
+    const lo = drag === 0 ? 0 : pts[drag - 1][0] + 0.01, hi = drag === last ? 1 : pts[drag + 1][0] - 0.01;
+    pts[drag] = [drag === 0 && pts[drag][0] === 0 ? 0 : drag === last && pts[drag][0] === 1 ? 1 : Math.max(lo, Math.min(hi, p[0])), p[1]];
+    const a = gradAdj(); a.curve = { ...(a.curve || {}) }; a.curve[ch] = pts; drawCurve(); adjChanged();
+  });
+  for (const ev of ["pointerup", "pointercancel"]) cvs.addEventListener(ev, () => { drag = -1; });
+  cvs.addEventListener("dblclick", e => {
+    const pts = curvePts(), k = near(pts, evPt(e));
+    if (k > 0 && k < pts.length - 1) { pts.splice(k, 1); setPts(pts); drawCurve(); adjChanged(); }
+  });
+  $("gCurveCh").onclick = e => { const b = e.target.closest("button"); if (!b) return; ch = b.dataset.ch; $("gCurveCh").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); drawCurve(); };
+  const PRESETS = {
+    id: { l: null, r: null, g: null, b: null },
+    s1: { l: [[0, 0], [0.25, 0.2], [0.75, 0.8], [1, 1]] }, s2: { l: [[0, 0], [0.25, 0.13], [0.75, 0.87], [1, 1]] },
+    lift: { l: [[0, 0], [0.2, 0.32], [0.6, 0.7], [1, 1]] }, dark: { l: [[0, 0], [0.5, 0.38], [1, 1]] }, light: { l: [[0, 0], [0.5, 0.62], [1, 1]] },
+    fade: { l: [[0, 0.12], [0.5, 0.55], [1, 0.95]] }, hi: { l: [[0, 0], [0.6, 0.55], [0.9, 0.82], [1, 0.92]] },
+    warm: { r: [[0, 0], [0.5, 0.56], [1, 1]], b: [[0, 0], [0.5, 0.44], [1, 1]] }, cold: { r: [[0, 0], [0.5, 0.44], [1, 1]], b: [[0, 0], [0.5, 0.56], [1, 1]] },
+  };
+  $("gCurvePre").onchange = () => {
+    const P = PRESETS[$("gCurvePre").value]; $("gCurvePre").value = ""; if (!P) return;
+    const a = gradAdj(); a.curve = { ...(a.curve || {}) };
+    for (const k in P) a.curve[k] = P[k] ? P[k].map(p => p.slice()) : null;
+    drawCurve(); adjChanged();
+  };
+  $("gAdjBox").addEventListener("toggle", drawCurve);
+  window.gradDrawCurve = drawCurve;
   window.gradShowAdj = showAdj; showAdj();
   $("gMode").onchange = () => { S.grad.mode = $("gMode").value; $("gProps").innerHTML = ""; $("gProps").classList.add("hidden"); if (S.img) gradRefresh({ optimize: true }).then(markChange); else gradRefresh(); };
   $("gLight").onchange = () => { S.grad.light = $("gLight").value; if (S.img) gradRefresh({ optimize: true }).then(markChange); else gradRefresh(); };
@@ -3593,9 +3858,19 @@ $("dl").onclick = async () => {
       const z = {}; for (const k in parts) { const v = parts[k]; z[k] = strToU8(Array.isArray(v) ? v.join("") : v); }
       const prev = document.createElement("canvas"); prev.width = qcv ? qcv.width : 1; prev.height = qcv ? qcv.height : 1; if (qcv) prev.getContext("2d").drawImage(qcv, 0, 0);
       const png = await new Promise(r => prev.toBlob(b => b.arrayBuffer().then(x => r(new Uint8Array(x))), "image/png"));
-      const zip = zipSync({ "cadre-degrade.3mf": zipSync(z), "CHANGEMENTS-DE-FILAMENT.txt": strToU8(gradSheet(g)), "apercu-simule.png": png });
+      // carte des hauteurs (blanc = le plus haut), utile pour la réutiliser ailleurs
+      const files = { "cadre-degrade.3mf": zipSync(z), "CHANGEMENTS-DE-FILAMENT.txt": strToU8(gradSheet(g)), "apercu-simule.png": png };
+      const C = S.grad.cells;
+      if (C) {
+        const lv = g.grad.lv, hm = document.createElement("canvas"); hm.width = C.gw; hm.height = C.gh;
+        const hx = hm.getContext("2d"), id = hx.createImageData(C.gw, C.gh);
+        for (let j = 0; j < C.lev.length; j++) { const v = C.alpha[j] ? Math.round(255 * (C.lev[j] - 1) / Math.max(1, lv.Lm - 1)) : 0; id.data.set([v, v, v, 255], j * 4); }
+        hx.putImageData(id, 0, 0);
+        files["carte-des-hauteurs.png"] = await new Promise(r => hm.toBlob(b => b.arrayBuffer().then(x => r(new Uint8Array(x))), "image/png"));
+      }
+      const zip = zipSync(files);
       save("cadre-degrade.zip", zip, "application/zip");
-      $("dlMsg").className = "msg ok"; $("dlMsg").textContent = "Téléchargé : le 3MF, la fiche des changements de filament et l'aperçu simulé.";
+      $("dlMsg").className = "msg ok"; $("dlMsg").textContent = "Téléchargé : le 3MF, la fiche des changements de filament, l'aperçu simulé et la carte des hauteurs.";
     } catch (e) { $("dlMsg").className = "msg err"; $("dlMsg").textContent = e.message; }
     return;
   }
@@ -3643,7 +3918,7 @@ function lightState() {
     demo: ["dL", "dW", "dT", "dR", "dC"].map(id => +$(id).value),
     obj: JSON.parse(JSON.stringify(S.objParams)),
     grad: S.grad.stack ? S.grad.stack.map(s => ({ n: s.n, c: s.c, from: s.from })) : null,
-    gradOpt: { adj: { ...gradAdj() }, light: gradLight(), dither: !!S.grad.dither, mode: gradMode() },
+    gradOpt: { adj: JSON.parse(JSON.stringify(gradAdj())), light: gradLight(), dither: !!S.grad.dither, mode: gradMode(), fmt: cadreFmt() },
     rect: { ...S.rect }, baseColor: S.baseColor,
     slots: S.slots.map(x => ({ color: x.color, merge: x.merge })),
     texts: S.texts.map(t => ({ id: t.id, text: t.text, font: t.font, size: t.size, color: t.color, cx: t.cx, cy: t.cy, rot: t.rot })),
@@ -3675,7 +3950,7 @@ async function restore(snap) {
     const objChanged = JSON.stringify(L.obj || {}) !== JSON.stringify(S.objParams);
     S.objParams = JSON.parse(JSON.stringify(L.obj || {}));
     if (L.grad) S.grad.stack = L.grad.map(s => ({ ...s }));
-    if (L.gradOpt) { S.grad.adj = { ...L.gradOpt.adj }; S.grad.light = L.gradOpt.light; S.grad.dither = L.gradOpt.dither; S.grad.mode = L.gradOpt.mode || "color"; }
+    if (L.gradOpt) { S.grad.adj = JSON.parse(JSON.stringify(L.gradOpt.adj || {})); S.grad.light = L.gradOpt.light; S.grad.dither = L.gradOpt.dither; S.grad.mode = L.gradOpt.mode || "color"; S.grad.fmt = L.gradOpt.fmt || "manuel"; }
     if (L.src !== S.src || L.spin !== S.spin || objChanged) { S.keepRect = true; await selectSource(L.src, L.spin); }
     S.img = snap.img; S.centers = snap.centers; S.labels = snap.labels; S.labVer = snap.labVer;
     S.slots = L.slots.map(x => ({ ...x })); S.baseColor = L.baseColor; tint = null;
