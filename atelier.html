@@ -172,6 +172,17 @@
 
   /* ---------- scène ---------- */
   .view{position:absolute;inset:0;display:none}
+  .cmpWrap{position:absolute;inset:16px 16px 120px;display:flex;gap:16px}
+  .cmpWrap figure{flex:1;margin:0;display:flex;flex-direction:column;min-width:0}
+  .cmpWrap figcaption{font-weight:600;font-size:13px;margin:0 0 8px}.cmpWrap figcaption small{color:var(--muted);font-weight:500}
+  .cmpBox{flex:1;position:relative;min-height:0}
+  .cmpBox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+  .cmpTip{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:8px 12px;font-size:13px;box-shadow:0 4px 18px #0004;display:flex;gap:10px;align-items:center;z-index:3}
+  .cmpTip i{display:inline-block;width:22px;height:22px;border-radius:6px;box-shadow:0 0 0 1px #8886;vertical-align:middle}
+  .gZone{display:grid;grid-template-columns:auto auto 1fr auto auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+  .gZone i{display:inline-block;width:18px;height:18px;border-radius:5px;box-shadow:0 0 0 1px #8886}
+  .gZone select{font-size:12px;padding:3px}.gZone small{display:block;color:var(--muted)}
+  .gZone .del{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px}
   .view.on{display:block}
   canvas{display:block;width:100%;height:100%}
   #c2d{cursor:grab;touch-action:none}
@@ -351,6 +362,7 @@
   <nav class="tabs" aria-label="Vues">
     <button data-t="v2d" class="on">Placement</button>
     <button data-t="v3d">Aperçu 3D</button>
+    <button data-t="vcmp" class="hidden">Comparer</button>
     <button data-t="vcon">Console</button>
   </nav>
   <div class="spacer"></div>
@@ -467,6 +479,10 @@
       <button class="btn primary" id="gAuto" style="width:100%;margin:8px 0">Choisir automatiquement filaments et couches</button>
       <button class="btn" id="gPropB" style="width:100%;margin:0 0 8px">Voir plusieurs propositions</button>
       <div id="gProps" class="gProps hidden"></div>
+      <div class="gGrp" style="margin-top:4px">Zones importantes</div>
+      <p class="hint" style="margin:0 0 6px">Dans l'onglet « Comparer », entoure (Ctrl + glisser) les parties qui comptent : visage, maillot, ciel… La recherche les rend en priorité et choisit les filaments les plus proches de leurs couleurs.</p>
+      <div id="gZones"></div>
+      <button class="btn" id="gCmpOpen" style="width:100%;margin:6px 0 10px">Ouvrir la comparaison côte à côte</button>
       <details class="gAdj" id="gAdjBox"><summary>Retoucher la photo</summary>
         <div class="gGrp">Courbe des couleurs</div>
         <div class="gCurveBar"><div class="seg" id="gCurveCh" role="group" aria-label="Canal"><button data-ch="l" class="on">Tout</button><button data-ch="r">R</button><button data-ch="g">V</button><button data-ch="b">B</button></div>
@@ -592,6 +608,14 @@
     <div class="badge" id="stale">Réglages modifiés : génère à nouveau la 3D</div>
     <div class="conbar" style="left:16px;right:auto"><button class="btn" id="plateBtn" aria-pressed="false" title="Poser chaque pièce sur le plateau de la Bambu Lab P2S (256 × 256 mm)">Plateau P2S</button></div>
     <div class="overlay" id="ov3d">Glisser pour tourner, molette pour zoomer, clic droit pour déplacer</div>
+  </div>
+  <div class="view" id="vcmp">
+    <div class="cmpWrap">
+      <figure><figcaption>Ta photo <small>(avec tes retouches)</small></figcaption><div class="cmpBox"><canvas id="cmpA"></canvas></div></figure>
+      <figure><figcaption>Rendu imprimé <small>(simulation avec tes filaments)</small></figcaption><div class="cmpBox"><canvas id="cmpB"></canvas></div></figure>
+    </div>
+    <div class="cmpTip hidden" id="cmpTip"></div>
+    <div class="overlay" id="ovcmp">Ctrl + glisser sur une image : entourer une zone importante · clic : pipette (couleur voulue / couleur obtenue)</div>
   </div>
   <div class="view" id="vcon">
     <canvas id="ccon"></canvas>
@@ -1521,11 +1545,24 @@ function gradPicker(L, p) {
   return pick;
 }
 // échantillon pour la recherche : des cellules d'impression opaques
+const ZONE_W = { 1: 0.25, 2: 0.5, 3: 1, 4: 2, 5: 4 };
 function gradSamples(p, n) {
   const C = gradCellsLab(p), N = C.gw * C.gh, out = [];
   let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let t = 0; t < n * 4 && out.length < n * 4; t++) { const j = Math.floor(rnd() * N); if (!C.alpha[j]) continue; out.push(C.lab[j * 4], C.lab[j * 4 + 1], C.lab[j * 4 + 2], C.lab[j * 4 + 3]); }
+  // zones importantes : des échantillons en plus, selon leur poids
+  const Z = S.grad.zones || [];
+  for (const z of Z) {
+    const idx = zoneCells(z, C); if (!idx.length) continue;
+    const m = Math.round(n * (ZONE_W[z.w] || 1) / Math.max(1, Z.length));
+    for (let t = 0; t < m; t++) { const j = idx[Math.floor(rnd() * idx.length)]; out.push(C.lab[j * 4], C.lab[j * 4 + 1], C.lab[j * 4 + 2], C.lab[j * 4 + 3]); }
+  }
   return Float32Array.from(out);
+}
+function zoneCells(z, C) {
+  const i0 = Math.max(0, Math.floor(z.u0 * C.gw)), i1 = Math.min(C.gw, Math.ceil(z.u1 * C.gw)), j0 = Math.max(0, Math.floor(z.v0 * C.gh)), j1 = Math.min(C.gh, Math.ceil(z.v1 * C.gh)), out = [];
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const q = j * C.gw + i; if (C.alpha[q]) out.push(q); }
+  return out;
 }
 function stackError(stack, p, samples, light) {
   const L = levelPalette(stack, p, light), n = samples.length / 4;
@@ -1718,7 +1755,7 @@ async function gradRefresh(opts) {
   S.grad.cellKey = gradCellSig();
   S.grad.cols = stackColors(st, p, Math.max(lv.Lf, lv.Lm), gradLight());
   const fc = S.grad.cols[lv.Lf]; S.baseColor = hex(fc); tint = null;
-  buildQuantCanvas(); renderGradBox(); draw2D(); invalidateGeom();
+  buildQuantCanvas(); renderGradBox(); draw2D(); invalidateGeom(); renderZones(); cmpDraw();
   if (document.querySelector('.tabs button[data-t="v3d"]').classList.contains("on")) show3DPieces();
 }
 // la taille de l'image change le nombre de cellules : recalcul différé pendant qu'on la redimensionne
@@ -1775,6 +1812,142 @@ function renderGradBox() {
     b.querySelector("button").onclick = () => { const l = gradLibrary(); l.splice(i, 1); saveGradLibrary(l); renderGradBox(); };
     chips.appendChild(b);
   });
+}
+// ---- comparaison côte à côte, zones importantes et pipette ----
+function labToRGB(L, a, b) {
+  const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200, inv = t => t * t * t > 0.008856 ? t * t * t : (t - 16 / 116) / 7.787;
+  const X = inv(fx) * 0.95047, Y = inv(fy), Z = inv(fz) * 1.08883;
+  const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+  const g = v => Math.round(255 * Math.max(0, Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)));
+  return [g(R), g(G), g(B)];
+}
+const rgbCss = c => "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+// partie de la photo visible dans la fenêtre du cadre, en coordonnées image (0..1)
+function cmpCrop() {
+  const r = S.rect, p = gradParams();
+  if (Math.abs(Math.sin(r.rot)) > 0.01) return [0, 0, 1, 1];
+  const u0 = (-p.l / 2 - r.cx) / r.w + 0.5, u1 = (p.l / 2 - r.cx) / r.w + 0.5, v0 = 0.5 - (p.h / 2 - r.cy) / r.h, v1 = 0.5 - (-p.h / 2 - r.cy) / r.h;
+  const c = [Math.max(0, u0), Math.max(0, v0), Math.min(1, u1), Math.min(1, v1)];
+  return c[2] > c[0] && c[3] > c[1] ? c : [0, 0, 1, 1];
+}
+let cmpSrc = { key: "", a: null }, cmpSim = { cells: null, cols: null, c: null }, cmpLay = null, cmpDrag = null, cmpPick = null;
+function cmpSources() {
+  const key = S.img.id + JSON.stringify(gradAdj());
+  if (cmpSrc.key !== key) {
+    const c = document.createElement("canvas"); c.width = S.img.w; c.height = S.img.h;
+    c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(gradRGBA()), S.img.w, S.img.h), 0, 0); cmpSrc = { key, a: c };
+  }
+  const G = S.grad.cells;
+  if (G && (cmpSim.cells !== G || cmpSim.cols !== S.grad.cols)) {
+    const c = document.createElement("canvas"); c.width = G.gw; c.height = G.gh;
+    const x = c.getContext("2d"), id = x.createImageData(G.gw, G.gh);
+    for (let j = 0; j < G.lev.length; j++) { const col = S.grad.cols[G.lev[j]]; if (col && G.alpha[j]) id.data.set([col[0], col[1], col[2], 255], j * 4); }
+    x.putImageData(id, 0, 0); cmpSim = { cells: G, cols: S.grad.cols, c };
+  }
+  return [cmpSrc.a, G ? cmpSim.c : null];
+}
+function cmpDraw() {
+  const view = $("vcmp"); if (!view.classList.contains("on")) return;
+  const A = $("cmpA"), B = $("cmpB"), dpr = window.devicePixelRatio || 1;
+  for (const c of [A, B]) { const r = c.parentNode.getBoundingClientRect(); c.width = Math.max(10, r.width * dpr); c.height = Math.max(10, r.height * dpr); c.getContext("2d").clearRect(0, 0, c.width, c.height); }
+  if (!S.img || !isGradient()) { cmpLay = null; return; }
+  const [srcA, srcB] = cmpSources(), cr = cmpCrop(), r = S.rect, wmm = (cr[2] - cr[0]) * r.w, hmm = (cr[3] - cr[1]) * r.h;
+  const k = Math.min(A.width / wmm, A.height / hmm), dw = wmm * k, dh = hmm * k, ox = (A.width - dw) / 2, oy = (A.height - dh) / 2;
+  cmpLay = { cr, ox, oy, dw, dh, dpr };
+  const put = (c, src, smooth) => {
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = smooth;
+    if (src) g.drawImage(src, cr[0] * src.width, cr[1] * src.height, (cr[2] - cr[0]) * src.width, (cr[3] - cr[1]) * src.height, ox, oy, dw, dh);
+    else { g.fillStyle = cssVar("--muted"); g.font = 14 * dpr + "px system-ui"; g.textAlign = "center"; g.fillText(gradBusy ? "Calcul en cours…" : "Ajoute au moins 2 couleurs", c.width / 2, c.height / 2); }
+    // zones
+    (S.grad.zones || []).forEach((z, i) => {
+      const x0 = ox + (z.u0 - cr[0]) / (cr[2] - cr[0]) * dw, y0 = oy + (z.v0 - cr[1]) / (cr[3] - cr[1]) * dh, x1 = ox + (z.u1 - cr[0]) / (cr[2] - cr[0]) * dw, y1 = oy + (z.v1 - cr[1]) / (cr[3] - cr[1]) * dh;
+      g.lineWidth = 3 * dpr; g.strokeStyle = "#000a"; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      g.lineWidth = 1.5 * dpr; g.strokeStyle = "#fff"; g.setLineDash([6 * dpr, 4 * dpr]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]);
+      const t = String(i + 1); g.font = "600 " + 13 * dpr + "px system-ui"; const tw = g.measureText(t).width + 10 * dpr;
+      g.fillStyle = "#000c"; g.fillRect(x0, y0, tw, 18 * dpr); g.fillStyle = "#fff"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(t, x0 + 5 * dpr, y0 + 9 * dpr);
+    });
+    if (cmpDrag && cmpDrag.moved) {
+      const a = cmpDrag.a, b = cmpDrag.b; g.lineWidth = 2 * dpr; g.strokeStyle = "#5A78FF"; g.fillStyle = "#5A78FF22";
+      const x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]); g.fillRect(x0, y0, Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); g.strokeRect(x0, y0, Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+    }
+    if (cmpPick) { g.lineWidth = 2 * dpr; g.strokeStyle = "#fff"; g.beginPath(); g.arc(cmpPick[0], cmpPick[1], 9 * dpr, 0, 7); g.stroke(); g.strokeStyle = "#000"; g.beginPath(); g.arc(cmpPick[0], cmpPick[1], 11 * dpr, 0, 7); g.stroke(); }
+  };
+  put(A, srcA, true); put(B, srcB, false);
+}
+const cmpUV = (px, py) => { const L = cmpLay, cr = L.cr; return [cr[0] + (px - L.ox) / L.dw * (cr[2] - cr[0]), cr[1] + (py - L.oy) / L.dh * (cr[3] - cr[1])]; };
+// statistiques d'une zone : couleur voulue, couleur obtenue, écart et conseil
+function zoneStats(z) {
+  const p = gradParams(), C = gradCellsLab(p), G = S.grad.cells, st = S.grad.stack; if (!G || !st) return null;
+  const lv = gradLevels(p), Lp = levelPalette(st, p, gradLight()), idx = zoneCells(z, C); if (!idx.length) return null;
+  let t = [0, 0, 0], o = [0, 0, 0], e = 0;
+  for (const j of idx) {
+    const q = C.lab, k = Math.max(0, Math.min(Lp.length - 1, G.lev[j] - lv.Lb)), P = Lp[k];
+    t[0] += q[j * 4]; t[1] += q[j * 4 + 1]; t[2] += q[j * 4 + 2]; o[0] += P[0]; o[1] += P[1]; o[2] += P[2];
+    e += Math.sqrt(de94(q[j * 4], q[j * 4 + 1], q[j * 4 + 2], q[j * 4 + 3], P[0], P[1], P[2]));
+  }
+  const n = idx.length; t = t.map(v => v / n); o = o.map(v => v / n); e /= n;
+  const Ct = Math.hypot(t[1], t[2]), Co = Math.hypot(o[1], o[2]), hints = [];
+  if (o[0] - t[0] > 6) hints.push("trop clair"); else if (t[0] - o[0] > 6) hints.push("trop sombre");
+  if (Ct - Co > 8) hints.push("pas assez coloré"); else if (Co - Ct > 8) hints.push("trop coloré");
+  if (Ct > 12 && Co > 12) { let d = Math.abs(Math.atan2(t[2], t[1]) - Math.atan2(o[2], o[1])) * 180 / Math.PI; if (d > 180) d = 360 - d; if (d > 25) hints.push("teinte décalée"); }
+  const verdict = e < 4 ? "excellent" : e < 8 ? "très proche" : e < 13 ? "proche" : e < 20 ? "moyen" : "éloigné";
+  return { target: labToRGB(...t), got: labToRGB(...o), e, verdict, hints };
+}
+function renderZones() {
+  const box = $("gZones"); if (!box) return;
+  const Z = S.grad.zones || []; box.innerHTML = "";
+  if (!Z.length) { box.innerHTML = '<p class="hint" style="margin:0">Aucune zone pour l\'instant.</p>'; return; }
+  Z.forEach((z, i) => {
+    const st = zoneStats(z), row = document.createElement("div"); row.className = "gZone";
+    row.innerHTML = '<b>' + (i + 1) + '</b>' +
+      '<span title="voulue → obtenue"><i style="background:' + (st ? rgbCss(st.target) : "#888") + '"></i> <i style="background:' + (st ? rgbCss(st.got) : "#888") + '"></i></span>' +
+      '<span>' + (st ? st.verdict + " (ΔE " + st.e.toFixed(1).replace(".", ",") + ")" + (st.hints.length ? "<small>" + st.hints.join(", ") + "</small>" : "") : "—") + '</span>' +
+      '<select title="Importance"><option value="1">un peu</option><option value="2">moyen</option><option value="3">important</option><option value="4">très important</option><option value="5">priorité absolue</option></select>' +
+      '<button class="del" title="Retirer la zone">✕</button>';
+    const sel = row.querySelector("select"); sel.value = z.w;
+    sel.onchange = () => { z.w = +sel.value; zonesChanged(); };
+    row.querySelector(".del").onclick = () => { Z.splice(i, 1); zonesChanged(); };
+    box.appendChild(row);
+  });
+}
+let zoneT = 0;
+function zonesChanged() {
+  renderZones(); cmpDraw(); markChange();
+  clearTimeout(zoneT); zoneT = setTimeout(() => { if (S.img) gradRefresh({ optimize: true, budget: 1200 }).then(markChange); }, 500);
+}
+{
+  const down = e => {
+    if (!cmpLay) return;
+    const c = e.currentTarget, r = c.getBoundingClientRect(), d = cmpLay.dpr, a = [(e.clientX - r.left) * d, (e.clientY - r.top) * d];
+    cmpDrag = { a, b: a, moved: false, ctrl: e.ctrlKey || e.metaKey }; c.setPointerCapture(e.pointerId);
+  };
+  const move = e => {
+    if (!cmpDrag) return;
+    const c = e.currentTarget, r = c.getBoundingClientRect(), d = cmpLay.dpr; cmpDrag.b = [(e.clientX - r.left) * d, (e.clientY - r.top) * d];
+    if (Math.hypot(cmpDrag.b[0] - cmpDrag.a[0], cmpDrag.b[1] - cmpDrag.a[1]) > 6 * d) cmpDrag.moved = true;
+    if (cmpDrag.moved) cmpDraw();
+  };
+  const up = () => {
+    const D = cmpDrag; cmpDrag = null; if (!D || !cmpLay) return;
+    if (D.moved) {
+      const A = cmpUV(...D.a), B = cmpUV(...D.b), cl = v => Math.max(0, Math.min(1, v));
+      const z = { u0: cl(Math.min(A[0], B[0])), v0: cl(Math.min(A[1], B[1])), u1: cl(Math.max(A[0], B[0])), v1: cl(Math.max(A[1], B[1])), w: 3 };
+      if (z.u1 - z.u0 > 0.005 && z.v1 - z.v0 > 0.005) { (S.grad.zones || (S.grad.zones = [])).push(z); cmpPick = null; $("cmpTip").classList.add("hidden"); zonesChanged(); } else cmpDraw();
+      return;
+    }
+    // pipette
+    const [u, v] = cmpUV(...D.a), p = gradParams(), C = gradCellsLab(p), G = S.grad.cells;
+    if (u < 0 || u > 1 || v < 0 || v > 1 || !G) return;
+    const j = Math.min(C.gh - 1, Math.floor(v * C.gh)) * C.gw + Math.min(C.gw - 1, Math.floor(u * C.gw)), lv = gradLevels(p);
+    const tL = [C.lab[j * 4], C.lab[j * 4 + 1], C.lab[j * 4 + 2]], k = G.lev[j], got = S.grad.cols[k], gL = labOf(got[0], got[1], got[2]);
+    const e = Math.sqrt(de94(tL[0], tL[1], tL[2], C.lab[j * 4 + 3], gL[0], gL[1], gL[2]));
+    const fil = (S.grad.stack || []).filter(x => x.from <= k).pop();
+    $("cmpTip").innerHTML = '<span>Voulue <i style="background:' + rgbCss(labToRGB(...tL)) + '"></i></span><span>Obtenue <i style="background:' + rgbCss(got) + '"></i></span><span>couche ' + k + " · " + lv.z(k).toFixed(2).replace(".", ",") + " mm · dessus : " + (fil ? fil.n || fil.c : "—") + " · écart ΔE " + e.toFixed(1).replace(".", ",") + "</span>";
+    $("cmpTip").classList.remove("hidden"); cmpPick = D.a; cmpDraw();
+  };
+  for (const c of [$("cmpA"), $("cmpB")]) { c.addEventListener("pointerdown", down); c.addEventListener("pointermove", move); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", () => { cmpDrag = null; cmpDraw(); }); }
+  window.addEventListener("resize", () => cmpDraw());
+  $("gCmpOpen").onclick = () => document.querySelector('.tabs button[data-t="vcmp"]').click();
 }
 // ---- barre des couches (à la HueForge) : couleur simulée de chaque couche, repères de changement à glisser ----
 const gBarGeo = () => { const c = $("gBar"), p = gradParams(), lv = gradLevels(p), top = Math.max(lv.Lm, lv.Lf), pad = 14; return { c, p, lv, top, pad, w: (c.width - 2 * pad) / top }; };
@@ -2501,6 +2674,9 @@ function setConsoleUI(c) {
   document.querySelectorAll("#parts [data-console]").forEach(el => el.classList.toggle("hidden", el.dataset.console !== c));
   const isCon = !!CONSOLES[c], conTab = document.querySelector('.tabs button[data-t="vcon"]');
   conTab.classList.toggle("hidden", !isCon);
+  const cmpTab = document.querySelector('.tabs button[data-t="vcmp"]'), isGr = c === "cadre";
+  cmpTab.classList.toggle("hidden", !isGr);
+  if (!isGr && cmpTab.classList.contains("on")) document.querySelector('.tabs button[data-t="v2d"]').click();
   if (!isCon && conTab.classList.contains("on")) document.querySelector('.tabs button[data-t="v2d"]').click();
   const label = isCon ? CONSOLES[c].name : OBJ_CATS[c].name;
   $("brandModel").textContent = "pour " + label;
@@ -2594,7 +2770,7 @@ function quantize() {
   renderSlots(); buildQuantCanvas(); repaintIfPossible();
   if (isGradient()) {
     const o = S.grad.imgId !== S.img.id; S.grad.imgId = S.img.id;
-    if (o) { $("gProps").innerHTML = ""; $("gProps").classList.add("hidden"); if (cadreApplyFormat(true)) return; }
+    if (o) { $("gProps").innerHTML = ""; $("gProps").classList.add("hidden"); S.grad.zones = []; if (cadreApplyFormat(true)) return; }
     gradRefresh({ optimize: o });
   }
 }
@@ -3404,6 +3580,7 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = async () => {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === b.dataset.t));
   if (b.dataset.t === "v2d") draw2D();
   else if (b.dataset.t === "v3d") resize3D();
+  else if (b.dataset.t === "vcmp") cmpDraw();
   else { resizeView(VC); updateConsoleDesign(); }
 });
 
@@ -3918,7 +4095,7 @@ function lightState() {
     demo: ["dL", "dW", "dT", "dR", "dC"].map(id => +$(id).value),
     obj: JSON.parse(JSON.stringify(S.objParams)),
     grad: S.grad.stack ? S.grad.stack.map(s => ({ n: s.n, c: s.c, from: s.from })) : null,
-    gradOpt: { adj: JSON.parse(JSON.stringify(gradAdj())), light: gradLight(), dither: !!S.grad.dither, mode: gradMode(), fmt: cadreFmt() },
+    gradOpt: { adj: JSON.parse(JSON.stringify(gradAdj())), light: gradLight(), dither: !!S.grad.dither, mode: gradMode(), fmt: cadreFmt(), zones: JSON.parse(JSON.stringify(S.grad.zones || [])) },
     rect: { ...S.rect }, baseColor: S.baseColor,
     slots: S.slots.map(x => ({ color: x.color, merge: x.merge })),
     texts: S.texts.map(t => ({ id: t.id, text: t.text, font: t.font, size: t.size, color: t.color, cx: t.cx, cy: t.cy, rot: t.rot })),
@@ -3950,7 +4127,7 @@ async function restore(snap) {
     const objChanged = JSON.stringify(L.obj || {}) !== JSON.stringify(S.objParams);
     S.objParams = JSON.parse(JSON.stringify(L.obj || {}));
     if (L.grad) S.grad.stack = L.grad.map(s => ({ ...s }));
-    if (L.gradOpt) { S.grad.adj = JSON.parse(JSON.stringify(L.gradOpt.adj || {})); S.grad.light = L.gradOpt.light; S.grad.dither = L.gradOpt.dither; S.grad.mode = L.gradOpt.mode || "color"; S.grad.fmt = L.gradOpt.fmt || "manuel"; }
+    if (L.gradOpt) { S.grad.adj = JSON.parse(JSON.stringify(L.gradOpt.adj || {})); S.grad.light = L.gradOpt.light; S.grad.dither = L.gradOpt.dither; S.grad.mode = L.gradOpt.mode || "color"; S.grad.fmt = L.gradOpt.fmt || "manuel"; S.grad.zones = L.gradOpt.zones || []; }
     if (L.src !== S.src || L.spin !== S.spin || objChanged) { S.keepRect = true; await selectSource(L.src, L.spin); }
     S.img = snap.img; S.centers = snap.centers; S.labels = snap.labels; S.labVer = snap.labVer;
     S.slots = L.slots.map(x => ({ ...x })); S.baseColor = L.baseColor; tint = null;
